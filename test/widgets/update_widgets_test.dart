@@ -127,7 +127,7 @@ void main() {
                 'name': 'CashBook-v2.5.0-build150.apk',
                 'size': 25000000,
                 'browser_download_url':
-                    'https://github.com/likhsisout/Cashbook/releases/download/v2.5.0/CashBook-v2.5.0-build150.apk',
+                    'https://github.com/likhsout/cashbook/releases/download/v2.5.0/CashBook-v2.5.0-build150.apk',
               }
             ],
           }),

@@ -47,13 +47,13 @@ class AppInfo {
 
   // Developer & Repository Info
   static const String developerName = 'Likhon';
-  static const String githubUsername = 'likhsisout';
-  static const String githubRepoName = 'Cashbook';
-  static const String githubUserUrl = 'https://github.com/likhsisout';
-  static const String githubRepoUrl = 'https://github.com/likhsisout/Cashbook';
-  static const String githubReleasesUrl = 'https://github.com/likhsisout/Cashbook/releases';
-  static const String githubLatestReleaseApi = 'https://api.github.com/repos/likhsisout/Cashbook/releases/latest';
-  static const String githubIssuesUrl = 'https://github.com/likhsisout/Cashbook/issues';
+  static const String githubUsername = 'likhsout';
+  static const String githubRepoName = 'cashbook';
+  static const String githubUserUrl = 'https://github.com/likhsout';
+  static const String githubRepoUrl = 'https://github.com/likhsout/cashbook';
+  static const String githubReleasesUrl = 'https://github.com/likhsout/cashbook/releases';
+  static const String githubLatestReleaseApi = 'https://api.github.com/repos/likhsout/cashbook/releases/latest';
+  static const String githubIssuesUrl = 'https://github.com/likhsout/cashbook/issues';
 
   // Changelog History
   static const List<ChangelogEntry> changelog = [
@@ -76,7 +76,7 @@ class AppInfo {
       date: 'November 2026',
       isLatest: false,
       highlights: [
-        'Migrated repository and in-app update source to github.com/likhsisout/Cashbook.',
+        'Updated repository and in-app update source to github.com/likhsout/cashbook.',
         'Includes all v2.0.0 improvements: Google sign-in fix, AES-256-GCM backups, debt-payment restore remapping, and CSV import fixes.',
       ],
     ),

@@ -17,14 +17,14 @@ void main() {
             'tag_name': 'v2.5.0+150',
             'name': 'CashBook 2.5 Major Update',
             'body': 'Exciting new features and performance improvements.',
-            'html_url': 'https://github.com/likhsisout/Cashbook/releases/tag/v2.5.0',
+            'html_url': 'https://github.com/likhsout/cashbook/releases/tag/v2.5.0',
             'published_at': '2026-10-01T12:00:00Z',
             'assets': [
               {
                 'name': 'CashBook-v2.5.0-build150.apk',
                 'size': 29884416, // ~28.5 MB
                 'browser_download_url':
-                    'https://github.com/likhsisout/Cashbook/releases/download/v2.5.0%2B150/CashBook-v2.5.0-build150.apk',
+                    'https://github.com/likhsout/cashbook/releases/download/v2.5.0%2B150/CashBook-v2.5.0-build150.apk',
               }
             ],
           }),
