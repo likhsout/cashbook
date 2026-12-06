@@ -484,6 +484,14 @@ class AppUpdateService {
     final title = titleMatch?.group(1)?.trim() ?? '';
     final htmlUrl =
         (linkMatch?.group(1) ?? releasesPageUrl).replaceAll('%2B', '+');
+    var tagFromLink = '';
+    const tagMarker = '/releases/tag/';
+    final markerIdx = htmlUrl.indexOf(tagMarker);
+    if (markerIdx != -1) {
+      tagFromLink = Uri.decodeComponent(
+        htmlUrl.substring(markerIdx + tagMarker.length).trim(),
+      );
+    }
     final updatedStr = updatedMatch?.group(1)?.trim();
     final publishedAt =
         updatedStr != null ? DateTime.tryParse(updatedStr) : null;
@@ -500,7 +508,7 @@ class AppUpdateService {
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
 
-    final parsed = parseVersion(title);
+    final parsed = parseVersion(tagFromLink.isNotEmpty ? tagFromLink : title);
     final hasUpdate = isNewer(
       remoteVersion: parsed.version,
       remoteBuild: parsed.buildNumber,
@@ -519,7 +527,7 @@ class AppUpdateService {
       hasUpdate: hasUpdate,
       latestVersion: parsed.version.isEmpty ? title : parsed.version,
       latestBuildNumber: parsed.buildNumber,
-      releaseTag: title,
+      releaseTag: tagFromLink.isNotEmpty ? tagFromLink : title,
       releaseTitle: title,
       releaseNotes: cleanBody.isEmpty ? 'Release $title on GitHub' : cleanBody,
       downloadUrl: directDownloadUrl,
@@ -611,24 +619,19 @@ class AppUpdateService {
     if (cleaned.contains('+')) {
       final parts = cleaned.split('+');
       return (
-        version: parts[0],
-        buildNumber: parts.length > 1 ? int.tryParse(parts[1]) : null,
+        version: parts[0].trim(),
+        buildNumber: parts.length > 1 ? int.tryParse(parts[1].trim()) : null,
       );
     }
 
-    if (cleaned.contains('-build')) {
-      final parts = cleaned.split('-build');
+    final buildMatch = RegExp(
+      r'^([0-9]+(?:\.[0-9]+)*)\s*[\(\[\-_\s]*build[\s:_\-]*([0-9]+)[\)\]]*$',
+      caseSensitive: false,
+    ).firstMatch(cleaned);
+    if (buildMatch != null) {
       return (
-        version: parts[0],
-        buildNumber: parts.length > 1 ? int.tryParse(parts[1]) : null,
-      );
-    }
-
-    if (cleaned.contains('build')) {
-      final parts = cleaned.split('build');
-      return (
-        version: parts[0].replaceAll(RegExp(r'[^0-9.]'), ''),
-        buildNumber: parts.length > 1 ? int.tryParse(parts[1]) : null,
+        version: buildMatch.group(1)!,
+        buildNumber: int.tryParse(buildMatch.group(2)!),
       );
     }
 

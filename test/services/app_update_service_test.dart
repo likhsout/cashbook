@@ -314,5 +314,53 @@ void main() {
 
       if (await saveFile.exists()) await saveFile.delete();
     });
+
+    test('parseVersion handles release title format with capitalized Build', () {
+      final parsed = AppUpdateService.parseVersion('CashBook v2.1.0 (Build 100)');
+      expect(parsed.version, '2.1.0');
+      expect(parsed.buildNumber, 100);
+
+      final apkParsed =
+          AppUpdateService.parseVersion('CashBook-v1.7.9-build83.apk');
+      expect(apkParsed.version, '1.7.9');
+      expect(apkParsed.buildNumber, 83);
+    });
+
+    test('Atom fallback extracts tag from link URL when title has (Build N)', () async {
+      final mockClient = MockClient((request) async {
+        final url = request.url.toString();
+        if (url.contains('api.github.com')) {
+          return http.Response('{"message":"API rate limit exceeded"}', 403);
+        }
+        if (url.contains('releases.atom')) {
+          return http.Response('''
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>tag:github.com,2008:Repository/1/v2.5.0+150</id>
+    <link rel="alternate" type="text/html" href="https://github.com/likhsout/cashbook/releases/tag/v2.5.0%2B150"/>
+    <title>CashBook v2.5.0 (Build 150)</title>
+    <updated>2026-12-06T05:00:00Z</updated>
+    <content type="html">&lt;p&gt;Release notes&lt;/p&gt;</content>
+  </entry>
+</feed>
+''', 200);
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final service = AppUpdateService(client: mockClient);
+      final result = await service.checkForUpdates();
+
+      expect(result.isSuccess, isTrue);
+      expect(result.hasUpdate, isTrue);
+      expect(result.latestVersion, '2.5.0');
+      expect(result.latestBuildNumber, 150);
+      expect(result.releaseTag, 'v2.5.0+150');
+      expect(
+        result.downloadUrl,
+        'https://github.com/likhsout/cashbook/releases/download/v2.5.0%2B150/CashBook-v2.5.0-build150.apk',
+      );
+    });
   });
 }

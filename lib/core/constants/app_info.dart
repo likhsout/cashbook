@@ -21,8 +21,8 @@ class AppInfo {
   static const String appTagline = 'Fast, offline-first personal finance management';
 
   // Dynamic version state initialized from PackageInfo
-  static String _version = '2.1.0';
-  static int _buildNumber = 100;
+  static String _version = '2.1.1';
+  static int _buildNumber = 101;
   static bool _initialized = false;
 
   static String get currentVersion => _version;
@@ -58,10 +58,20 @@ class AppInfo {
   // Changelog History
   static const List<ChangelogEntry> changelog = [
     ChangelogEntry(
+      version: 'v2.1.1',
+      title: 'v2.1.1: In-App Updater Fallback & Version Parsing Fix',
+      date: 'December 2026',
+      isLatest: true,
+      highlights: [
+        'Fixed the in-app updater Atom feed fallback so it reads the exact release tag instead of the release title when GitHub API is rate-limited.',
+        'Added case-insensitive (Build N) version parsing so direct APK download links resolve cleanly.',
+      ],
+    ),
+    ChangelogEntry(
       version: 'v2.1.0',
       title: 'v2.1.0: Gradient UI, Floating Dock & Smooth Tab Swiping',
       date: 'December 2026',
-      isLatest: true,
+      isLatest: false,
       highlights: [
         'Added selectable atmospheric gradient backgrounds (Plain, Mist, Sky Mist, Lavender, Ocean Dusk) with light and dark modes.',
         'Replaced the bottom bar with a floating pill navigation dock, smooth horizontal swipe between tabs, and an animated + Add pill.',
