@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_shapes.dart';
 import '../../../models/debt_due_extension_model.dart';
 import '../../../models/debt_model.dart';
+import '../../../widgets/expressive_polygon.dart';
+import '../../../widgets/expressive_pressable.dart';
+import '../../../widgets/expressive_sheet.dart';
 import 'debt_models.dart';
 
 class DebtDueExtensionSheet extends StatefulWidget {
@@ -74,95 +78,61 @@ class _DebtDueExtensionSheetState extends State<DebtDueExtensionSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final previous = widget.debt.dueDate;
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          4,
-          20,
-          MediaQuery.viewInsetsOf(context).bottom + 22,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.primary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    Icons.event_repeat_rounded,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        previous == null ? 'Set Due Date' : 'Extend Due Date',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.debt.person,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            if (previous != null)
-              ExtensionDateCompare(
-                label: 'Current due',
-                value: previous,
-                muted: true,
-              ),
-            if (previous != null) const SizedBox(height: 8),
+    return ExpressiveSheet(
+      title: previous == null ? 'Set Due Date' : 'Extend Due Date',
+      subtitle: widget.debt.person,
+      leading: ExpressivePolygonBadge(
+        icon: Icons.event_repeat_rounded,
+        shape: ExpressivePolygonShape.cookie7,
+        backgroundColor: scheme.primaryContainer,
+        iconColor: scheme.onPrimaryContainer,
+        size: 40,
+        iconSize: 20,
+      ),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (previous != null)
             ExtensionDateCompare(
-              label: previous == null ? 'Due date' : 'Extended to',
-              value: _date,
-              highlighted: true,
-              onTap: _pickDate,
+              label: 'Current due',
+              value: previous,
+              muted: true,
             ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _note,
-              maxLength: 120,
-              maxLines: 2,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Reason / Note',
-                hintText: 'Optional, e.g. partial payment, agreed extension',
-                prefixIcon: Icon(Icons.notes_rounded),
-              ),
+          if (previous != null) const SizedBox(height: 8),
+          ExtensionDateCompare(
+            label: previous == null ? 'Due date' : 'Extended to',
+            value: _date,
+            highlighted: true,
+            onTap: _pickDate,
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _note,
+            maxLength: 120,
+            maxLines: 2,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Reason / Note',
+              hintText: 'Optional, e.g. partial payment, agreed extension',
+              prefixIcon: Icon(Icons.notes_rounded),
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: FilledButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.event_available_rounded),
-                label: Text(
-                  previous == null ? 'Set Due Date' : 'Confirm Extension',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-            ),
-          ],
+          ),
+        ],
+      ),
+      footer: SizedBox(
+        width: double.infinity,
+        height: 50,
+        child: FilledButton.icon(
+          onPressed: _save,
+          icon: const Icon(Icons.event_available_rounded),
+          label: Text(
+            previous == null ? 'Set Due Date' : 'Confirm Extension',
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
         ),
       ),
     );
@@ -189,49 +159,58 @@ class ExtensionDateCompare extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Material(
+    return ExpressivePressable(
       color: highlighted
-          ? scheme.primary.withValues(alpha: 0.08)
-          : scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                highlighted
-                    ? Icons.event_available_rounded
-                    : Icons.event_outlined,
-                color: highlighted ? scheme.primary : scheme.onSurfaceVariant,
-                size: 19,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-              Text(
-                DateFormat('dd MMM yyyy').format(value),
-                style: TextStyle(
+          ? scheme.primaryContainer
+          : scheme.surfaceContainerLowest,
+      borderRadius: BorderRadius.circular(AppShapes.standaloneRowRadius),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              highlighted
+                  ? Icons.event_available_rounded
+                  : Icons.event_outlined,
+              color: highlighted
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
+              size: 19,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: highlighted
-                      ? scheme.primary
-                      : muted
-                      ? scheme.onSurfaceVariant
-                      : scheme.onSurface,
-                  fontWeight: FontWeight.w800,
+                      ? scheme.onPrimaryContainer.withValues(alpha: 0.85)
+                      : scheme.onSurfaceVariant,
                 ),
               ),
-              if (onTap != null) ...[
-                const SizedBox(width: 4),
-                const Icon(Icons.chevron_right_rounded, size: 20),
-              ],
+            ),
+            Text(
+              DateFormat('dd MMM yyyy').format(value),
+              style: TextStyle(
+                color: highlighted
+                    ? scheme.onPrimaryContainer
+                    : muted
+                    ? scheme.onSurfaceVariant
+                    : scheme.onSurface,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            if (onTap != null) ...[
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: highlighted
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -245,54 +224,55 @@ class DueExtensionHistoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final oldLabel = extension.oldDueDate == null
         ? 'No previous due date'
         : DateFormat('dd MMM yyyy').format(extension.oldDueDate!);
     final newLabel = DateFormat('dd MMM yyyy').format(extension.newDueDate);
 
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.primary.withValues(alpha: 0.09),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(
-                Icons.history_rounded,
-                size: 17,
-                color: Theme.of(context).colorScheme.primary,
-              ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$oldLabel → $newLabel',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    extension.note.isEmpty
-                        ? 'Changed ${DateFormat('dd MMM yyyy').format(extension.changedAt)}'
-                        : '${DateFormat('dd MMM yyyy').format(extension.changedAt)} • ${extension.note}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+            child: Icon(
+              Icons.history_rounded,
+              size: 17,
+              color: scheme.onPrimaryContainer,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$oldLabel → $newLabel',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  extension.note.isEmpty
+                      ? 'Changed ${DateFormat('dd MMM yyyy').format(extension.changedAt)}'
+                      : '${DateFormat('dd MMM yyyy').format(extension.changedAt)} • ${extension.note}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

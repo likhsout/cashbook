@@ -24,7 +24,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Current Balance'), findsOneWidget);
+      expect(find.text('CURRENT BALANCE'), findsOneWidget);
       expect(find.text('৳15,400'), findsOneWidget);
       expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
 

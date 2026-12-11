@@ -5,28 +5,23 @@ import 'package:provider/provider.dart';
 import '../providers/savings_provider.dart';
 import '../utils/amount_expression.dart';
 import '../utils/money_formatter.dart';
+import 'expressive_sheet.dart';
 import 'smart_amount_field.dart';
 
 Future<bool?> showSavingsTransferSheet(
   BuildContext context, {
   required bool deposit,
 }) {
-  return showModalBottomSheet<bool>(
+  return showExpressiveModalSheet<bool>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => _SavingsTransferSheet(
-      deposit: deposit,
-    ),
+    builder: (_) => _SavingsTransferSheet(deposit: deposit),
   );
 }
 
 class _SavingsTransferSheet extends StatefulWidget {
   final bool deposit;
 
-  const _SavingsTransferSheet({
-    required this.deposit,
-  });
+  const _SavingsTransferSheet({required this.deposit});
 
   @override
   State<_SavingsTransferSheet> createState() => _SavingsTransferSheetState();
@@ -88,29 +83,15 @@ class _SavingsTransferSheetState extends State<_SavingsTransferSheet> {
   Widget build(BuildContext context) {
     final savings = context.watch<SavingsProvider>();
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        4,
-        20,
-        MediaQuery.viewInsetsOf(context).bottom + 20,
-      ),
-      child: Column(
+    return ExpressiveSheet(
+      title: widget.deposit ? 'Add to Savings' : 'Withdraw from Savings',
+      subtitle: widget.deposit
+          ? 'Current Savings: ${MoneyFormatter.currency(savings.balance)}'
+          : 'Available in Savings: ${MoneyFormatter.currency(savings.balance)}',
+      body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            widget.deposit ? 'Add to Savings' : 'Withdraw from Savings',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 5),
-          Text(
-            widget.deposit
-                ? 'Current Savings: ${MoneyFormatter.currency(savings.balance)}'
-                : 'Available in Savings: ${MoneyFormatter.currency(savings.balance)}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 18),
           SmartAmountField(
             controller: _controller,
             autofocus: true,
@@ -129,25 +110,24 @@ class _SavingsTransferSheetState extends State<_SavingsTransferSheet> {
               prefixIcon: Icon(Icons.notes_rounded),
             ),
           ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: Icon(
-                widget.deposit ? Icons.savings_outlined : Icons.undo_rounded,
-              ),
-              label: Text(
-                _saving
-                    ? 'Saving...'
-                    : widget.deposit
-                    ? 'Add to Savings'
-                    : 'Withdraw',
-              ),
-            ),
-          ),
         ],
+      ),
+      footer: SizedBox(
+        width: double.infinity,
+        height: 50,
+        child: FilledButton.icon(
+          onPressed: _saving ? null : _save,
+          icon: Icon(
+            widget.deposit ? Icons.savings_outlined : Icons.undo_rounded,
+          ),
+          label: Text(
+            _saving
+                ? 'Saving...'
+                : widget.deposit
+                ? 'Add to Savings'
+                : 'Withdraw',
+          ),
+        ),
       ),
     );
   }

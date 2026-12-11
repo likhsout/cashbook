@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
@@ -9,7 +12,182 @@ import '../screens/transactions/add_transaction_screen.dart';
 class NotificationService {
   NotificationService._();
 
+  static const int _dailyReminderId = 1001;
+  static const String _channelId = 'cashbook_daily_reminder';
+  static const String _channelName = 'Daily Expense Reminder';
+  static const String _channelDescription =
+      'Daily reminder to log your expenses and income in CashBook';
+
+  static final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
+  static bool _initialized = false;
   static DateTime? _lastReminderDate;
+
+  /// Day on which the user last had a transaction logged "today". While it is
+  /// still that day, today's system reminder is skipped.
+  static DateTime? _loggedDay;
+  static String? _lastScheduleKey;
+
+  static bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  static bool get _loggedToday =>
+      _loggedDay != null && _isSameDay(_loggedDay!, DateTime.now());
+
+  /// Tells the scheduler whether a transaction is already logged today, then
+  /// reschedules so the system reminder only fires on days with nothing logged.
+  static Future<void> updateLoggedToday({
+    required bool hasTransactionToday,
+    required bool enabled,
+    required TimeOfDay time,
+  }) async {
+    _loggedDay = hasTransactionToday ? DateTime.now() : null;
+    await syncDailyReminder(enabled: enabled, time: time);
+  }
+
+  static Future<void> init() async {
+    if (_initialized) return;
+    try {
+      tz_data.initializeTimeZones();
+      _configureLocalTimeZone();
+
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const initSettings = InitializationSettings(android: androidInit);
+      await _plugin.initialize(initSettings);
+      _initialized = true;
+    } catch (_) {
+      // Safe fallback in headless/unit-test environments without platform plugins.
+    }
+  }
+
+  /// Picks the tz database location whose UTC offsets match this device for
+  /// every month of the coming year, so daylight-saving zones stay correct.
+  /// Falls back to a current-offset match, then leaves the default (UTC).
+  static void _configureLocalTimeZone() {
+    final now = DateTime.now();
+    final samples = [
+      for (var i = 0; i < 12; i++) DateTime(now.year, now.month + i, 15, 12),
+    ];
+    final nowOffsetMs = now.timeZoneOffset.inMilliseconds;
+    tz.Location? offsetOnlyMatch;
+
+    for (final location in tz.timeZoneDatabase.locations.values) {
+      if (location.currentTimeZone.offset != nowOffsetMs) continue;
+      offsetOnlyMatch ??= location;
+      final matchesAllYear = samples.every(
+        (sample) =>
+            location.timeZone(sample.millisecondsSinceEpoch).offset ==
+            sample.timeZoneOffset.inMilliseconds,
+      );
+      if (matchesAllYear) {
+        tz.setLocalLocation(location);
+        return;
+      }
+    }
+    if (offsetOnlyMatch != null) tz.setLocalLocation(offsetOnlyMatch);
+  }
+
+  static Future<bool> requestPermission() async {
+    try {
+      await init();
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android == null) return true;
+      final granted = await android.requestNotificationsPermission();
+      return granted ?? true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> syncDailyReminder({
+    required bool enabled,
+    required TimeOfDay time,
+  }) async {
+    if (!enabled) {
+      _lastScheduleKey = null;
+      await cancelDailyReminder();
+      return;
+    }
+
+    try {
+      await init();
+      if (!_initialized) return;
+
+      final now = tz.TZDateTime.now(tz.local);
+      var scheduled = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day,
+        time.hour,
+        time.minute,
+      );
+      // Skip today when its time has passed or something is already logged.
+      if (scheduled.isBefore(now) || _loggedToday) {
+        scheduled = tz.TZDateTime(
+          tz.local,
+          now.year,
+          now.month,
+          now.day + 1,
+          time.hour,
+          time.minute,
+        );
+      }
+
+      final scheduleKey = scheduled.toIso8601String();
+      if (scheduleKey == _lastScheduleKey) return;
+
+      const androidDetails = AndroidNotificationDetails(
+        _channelId,
+        _channelName,
+        channelDescription: _channelDescription,
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+      );
+
+      await _plugin.zonedSchedule(
+        _dailyReminderId,
+        'Daily Expense Reminder',
+        'Take a quick moment to log today\'s income and expenses in CashBook.',
+        scheduled,
+        const NotificationDetails(android: androidDetails),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+      _lastScheduleKey = scheduleKey;
+    } catch (_) {
+      // Ignore scheduling errors in non-platform test environments.
+    }
+  }
+
+  static Future<void> cancelDailyReminder() async {
+    try {
+      if (!_initialized) return;
+      await _plugin.cancel(_dailyReminderId);
+    } catch (_) {}
+  }
+
+  /// Reads today's transactions and keeps the system reminder in step.
+  static void syncWithTransactions(BuildContext context) {
+    final settings = context.read<SettingsProvider>();
+    if (!settings.isLoaded || !settings.dailyReminderEnabled) return;
+    final txProvider = context.read<TransactionProvider>();
+    if (txProvider.isLoading) return;
+    final now = DateTime.now();
+    final hasToday = txProvider.transactions.any(
+      (t) => _isSameDay(t.date, now),
+    );
+    updateLoggedToday(
+      hasTransactionToday: hasToday,
+      enabled: true,
+      time: settings.dailyReminderTime,
+    );
+  }
 
   /// Checks if daily reminder is due and shows a friendly in-app check-in banner.
   static void checkDailyReminder(BuildContext context) {
@@ -53,10 +231,15 @@ class NotificationService {
             SnackBar(
               behavior: SnackBarBehavior.floating,
               duration: const Duration(seconds: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               content: Row(
                 children: [
-                  const Icon(Icons.notifications_active_rounded, color: Colors.amberAccent),
+                  const Icon(
+                    Icons.notifications_active_rounded,
+                    color: Colors.amberAccent,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

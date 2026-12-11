@@ -1,32 +1,31 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_motion.dart';
+import 'expressive_progress.dart';
+
 class AnimatedProgressBar extends StatelessWidget {
   final double value;
   final double height;
   final Duration duration;
+  final Color? color;
+  final Color? trackColor;
 
   const AnimatedProgressBar({
     super.key,
     required this.value,
     this.height = 8,
-    this.duration = const Duration(milliseconds: 450),
+    this.duration = AppMotion.medium,
+    this.color,
+    this.trackColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    final target = value.clamp(0.0, 1.0);
-
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: target),
-      duration: duration,
-      curve: Curves.easeOutCubic,
-      builder: (context, animatedValue, _) {
-        return LinearProgressIndicator(
-          value: animatedValue,
-          minHeight: height,
-          borderRadius: BorderRadius.circular(24),
-        );
-      },
+    return ExpressiveProgress(
+      value: value,
+      height: height,
+      color: color,
+      trackColor: trackColor,
     );
   }
 }

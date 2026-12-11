@@ -110,10 +110,10 @@ class DataBackupService {
   Future<void> shareEncryptedBackup(String password) async {
     final payload = await buildBackupPayload();
     // Key derivation is deliberately slow, so keep it off the UI thread.
-    final encrypted = await compute(
-      _encryptBackup,
-      (payload: payload, password: password),
-    );
+    final encrypted = await compute(_encryptBackup, (
+      payload: payload,
+      password: password,
+    ));
 
     final stamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
     final file = await _writeTempFile(
@@ -702,16 +702,18 @@ class DataBackupService {
 
     if (BackupEncryptionService.isEncryptedBackup(decoded)) {
       if (onPasswordRequired == null) {
-        throw const FormatException('Password is required for encrypted backup.');
+        throw const FormatException(
+          'Password is required for encrypted backup.',
+        );
       }
 
       final password = await onPasswordRequired();
       if (password == null || password.isEmpty) return null;
 
-      decoded = await compute(
-        _decryptBackup,
-        (envelope: decoded, password: password),
-      );
+      decoded = await compute(_decryptBackup, (
+        envelope: decoded,
+        password: password,
+      ));
     }
 
     return parseBackupData(decoded);
@@ -764,9 +766,9 @@ class DataBackupService {
 
     final List<RecurringTransaction>? recurring =
         decoded.containsKey('recurringTransactions')
-        ? _list(decoded['recurringTransactions'])
-              .map((e) => RecurringTransaction.fromMap(e))
-              .toList()
+        ? _list(
+            decoded['recurringTransactions'],
+          ).map((e) => RecurringTransaction.fromMap(e)).toList()
         : null;
 
     final rawSettings = decoded['settings'];

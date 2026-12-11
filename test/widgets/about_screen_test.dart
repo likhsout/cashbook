@@ -20,20 +20,20 @@ void main() {
       expect(find.text(AppInfo.fullVersion), findsOneWidget);
 
       // Verify Developer & GitHub Info
-      expect(find.text('Developer & GitHub'), findsOneWidget);
+      expect(find.text('DEVELOPER & GITHUB'), findsOneWidget);
       expect(find.text('${AppInfo.developerName} (@${AppInfo.githubUsername})'), findsOneWidget);
       expect(find.text('${AppInfo.githubUsername}/${AppInfo.githubRepoName}'), findsOneWidget);
       expect(find.text('Issue Tracker'), findsOneWidget);
 
       // Scroll to Changelog section
       await tester.scrollUntilVisible(
-        find.text('Version History & Changelog'),
+        find.text('VERSION HISTORY & CHANGELOG'),
         300,
         scrollable: find.byType(Scrollable),
       );
-      expect(find.text('Version History & Changelog'), findsOneWidget);
+      expect(find.text('VERSION HISTORY & CHANGELOG'), findsOneWidget);
       expect(find.text(AppInfo.changelog.first.version), findsOneWidget);
-      expect(find.text('Time Display & About Hub'), findsOneWidget);
+      expect(find.text(AppInfo.changelog.first.title), findsOneWidget);
       expect(find.text('Latest'), findsOneWidget);
 
       // Scroll to Privacy section

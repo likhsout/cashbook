@@ -23,11 +23,7 @@ class AppBackdropBackground extends StatelessWidget {
   final Widget child;
   final AppBackdrop? backdrop;
 
-  const AppBackdropBackground({
-    super.key,
-    required this.child,
-    this.backdrop,
-  });
+  const AppBackdropBackground({super.key, required this.child, this.backdrop});
 
   @override
   Widget build(BuildContext context) {
@@ -36,11 +32,15 @@ class AppBackdropBackground extends StatelessWidget {
         backdrop ??
         theme.extension<AppBackdropTheme>()?.backdrop ??
         AppBackdrop.plain;
-    final colors = active.gradientColors(theme.brightness);
 
     if (active == AppBackdrop.plain) {
-      return ColoredBox(color: colors.first, child: child);
+      return ColoredBox(color: theme.colorScheme.surface, child: child);
     }
+
+    final colors = active.gradientColors(
+      theme.brightness,
+      solidBase: theme.colorScheme.surface,
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(

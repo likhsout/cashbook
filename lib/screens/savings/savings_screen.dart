@@ -3,11 +3,15 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_shapes.dart';
 import '../../models/savings_transfer_model.dart';
 import '../../providers/savings_provider.dart';
 import '../../utils/amount_expression.dart';
 import '../../utils/money_formatter.dart';
+import '../../widgets/expressive_polygon.dart';
+import '../../widgets/expressive_pressable.dart';
 import '../../widgets/savings_transfer_sheet.dart';
+import '../../widgets/section_header.dart';
 import '../../widgets/smart_amount_field.dart';
 
 class SavingsScreen extends StatelessWidget {
@@ -19,6 +23,7 @@ class SavingsScreen extends StatelessWidget {
     final amount = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(
           item.isDeposit ? 'Edit Savings Deposit' : 'Edit Withdrawal',
         ),
@@ -162,6 +167,8 @@ class SavingsScreen extends StatelessWidget {
 
     final netThisMonth = addedThisMonth - withdrawnThisMonth;
 
+    final scheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -174,58 +181,104 @@ class SavingsScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Savings Balance',
-                      style: Theme.of(context).textTheme.bodySmall,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppShapes.heroCardRadius),
+              child: Stack(
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(
+                        AppShapes.heroCardRadius,
+                      ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      MoneyFormatter.currency(savings.balance),
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(color: AppSemanticColors.savings(context)),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: SizedBox(
-                            height: 50,
-                            child: FilledButton.icon(
-                              onPressed: () => showSavingsTransferSheet(
-                                context,
-                                deposit: true,
-                              ),
-                              icon: const Icon(Icons.add_rounded),
-                              label: const Text('Add'),
+                        Row(
+                          children: [
+                            ExpressivePolygonBadge(
+                              icon: Icons.savings_outlined,
+                              shape: ExpressivePolygonShape.clover4,
+                              backgroundColor: scheme.primary,
+                              iconColor: scheme.onPrimary,
+                              size: 40,
+                              iconSize: 20,
                             ),
-                          ),
+                            const SizedBox(width: 12),
+                            Text(
+                              'Savings Balance',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(color: scheme.onPrimaryContainer),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: SizedBox(
-                            height: 50,
-                            child: FilledButton.tonalIcon(
-                              onPressed: savings.balance <= 0
-                                  ? null
-                                  : () => showSavingsTransferSheet(
-                                      context,
-                                      deposit: false,
-                                    ),
-                              icon: const Icon(Icons.undo_rounded),
-                              label: const Text('Withdraw'),
+                        const SizedBox(height: 12),
+                        Text(
+                          MoneyFormatter.currency(savings.balance),
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                color: scheme.onPrimaryContainer,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                height: 48,
+                                child: FilledButton.icon(
+                                  onPressed: () => showSavingsTransferSheet(
+                                    context,
+                                    deposit: true,
+                                  ),
+                                  icon: const Icon(Icons.add_rounded),
+                                  label: const Text('Add'),
+                                ),
+                              ),
                             ),
-                          ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: SizedBox(
+                                height: 48,
+                                child: FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor:
+                                        scheme.surfaceContainerLowest,
+                                    foregroundColor: scheme.onSurface,
+                                  ),
+                                  onPressed: savings.balance <= 0
+                                      ? null
+                                      : () => showSavingsTransferSheet(
+                                          context,
+                                          deposit: false,
+                                        ),
+                                  icon: const Icon(Icons.undo_rounded),
+                                  label: const Text('Withdraw'),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ExpressiveWatermark(
+                        shape: ExpressivePolygonShape.clover4,
+                        color: scheme.onPrimaryContainer,
+                        watermarkSize: 120,
+                        offset: const Offset(20, -20),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
@@ -262,67 +315,135 @@ class SavingsScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 22),
-            Text('History', style: Theme.of(context).textTheme.titleMedium),
+            const SectionHeader(title: 'History'),
             const SizedBox(height: 10),
             if (savings.items.isEmpty)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: Text('No savings activity yet.')),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 28,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainer,
+                  boxShadow: AppDepth.card(context),
+                  border: AppDepth.edge(context),
+                  borderRadius: BorderRadius.circular(
+                    AppShapes.chartCardRadius,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    ExpressivePolygonBadge(
+                      icon: Icons.savings_outlined,
+                      shape: ExpressivePolygonShape.clover4,
+                      backgroundColor: scheme.secondaryContainer,
+                      iconColor: scheme.onSecondaryContainer,
+                      size: 56,
+                      iconSize: 26,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'No savings activity yet.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
                 ),
               )
             else
-              ...savings.items.map((item) {
+              ...List.generate(savings.items.length, (index) {
+                final item = savings.items[index];
                 final color = item.isDeposit
                     ? AppSemanticColors.savings(context)
                     : AppSemanticColors.warning(context);
+                final pill = AppSemanticColors.pillPair(context, color);
+                final radius = AppShapes.groupedCornerRadius(
+                  index,
+                  savings.items.length,
+                );
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 9),
-                  child: ListTile(
-                    leading: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.11),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        item.isDeposit
-                            ? Icons.savings_outlined
-                            : Icons.undo_rounded,
-                        color: color,
-                      ),
-                    ),
-                    title: Text(
-                      item.isDeposit
-                          ? 'Added to Savings'
-                          : 'Withdrawn from Savings',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      item.note.isEmpty
-                          ? DateFormat('dd MMM yyyy, hh:mm a').format(item.date)
-                          : '${DateFormat('dd MMM yyyy, hh:mm a').format(item.date)}\n${item.note}',
-                      maxLines: item.note.isEmpty ? 1 : 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 118),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          '${item.isDeposit ? '+' : '-'}${MoneyFormatter.currency(item.amount)}',
-                          style: TextStyle(
-                            color: color,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
+                return Padding(
+                  padding: EdgeInsets.only(
+                    bottom: index == savings.items.length - 1
+                        ? 0
+                        : AppShapes.groupedGap,
+                  ),
+                  child: ExpressivePressable(
                     onTap: () => _edit(context, item),
                     onLongPress: () => _delete(context, item),
+                    color: scheme.surfaceContainer,
+                    elevated: true,
+                    borderRadius: radius,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: pill.background,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              item.isDeposit
+                                  ? Icons.savings_outlined
+                                  : Icons.undo_rounded,
+                              color: pill.foreground,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.isDeposit
+                                      ? 'Added to Savings'
+                                      : 'Withdrawn from Savings',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  item.note.isEmpty
+                                      ? DateFormat(
+                                          'dd MMM yyyy, hh:mm a',
+                                        ).format(item.date)
+                                      : '${DateFormat('dd MMM yyyy, hh:mm a').format(item.date)}\n${item.note}',
+                                  maxLines: item.note.isEmpty ? 1 : 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 118),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                '${item.isDeposit ? '+' : '-'}${MoneyFormatter.currency(item.amount)}',
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      color: color,
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 );
               }),
@@ -356,18 +477,29 @@ class _SavingsMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pill = AppSemanticColors.pillPair(context, color);
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor),
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        boxShadow: AppDepth.card(context),
+        border: AppDepth.edge(context),
+        borderRadius: BorderRadius.circular(AppShapes.standaloneRowRadius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(height: 8),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: pill.background,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 18, color: pill.foreground),
+          ),
+          const SizedBox(height: 10),
           Text(label, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 3),
           FittedBox(
@@ -375,7 +507,10 @@ class _SavingsMetric extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],

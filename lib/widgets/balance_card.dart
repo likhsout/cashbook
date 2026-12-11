@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_shapes.dart';
 import '../utils/money_formatter.dart';
+import 'expressive_polygon.dart';
 
 class BalanceCard extends StatelessWidget {
   final int balance;
@@ -16,121 +18,123 @@ class BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final primary = scheme.primary;
-    final primaryDark = Color.lerp(primary, Colors.black, 0.32)!;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final bg = scheme.primaryContainer;
+    final fg = scheme.onPrimaryContainer;
+    final chipBg = scheme.surfaceContainerLowest;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 13, 20, 13),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [primaryDark, primary],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.14),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: bg,
+        borderRadius: BorderRadius.circular(AppShapes.heroCardRadius),
+        boxShadow: AppDepth.hero(context, bg),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Current Balance',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 38,
-                height: 38,
-                child: IconButton(
-                  tooltip: isHidden ? 'Show balance' : 'Hide balance',
-                  onPressed: onToggleVisibility,
-                  style: IconButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    backgroundColor: Colors.white.withValues(alpha: 0.10),
-                    padding: EdgeInsets.zero,
-                  ),
-                  icon: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    child: Icon(
-                      isHidden
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      key: ValueKey(isHidden),
-                      size: 19,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          ExpressiveWatermark(
+            shape: ExpressivePolygonShape.sunny,
+            color: fg,
+            watermarkSize: 130,
+            alignment: Alignment.topRight,
+            offset: const Offset(24, -24),
           ),
-          const SizedBox(height: 2),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            transitionBuilder: (child, animation) {
-              return FadeTransition(opacity: animation, child: child);
-            },
-            child: FittedBox(
-              key: ValueKey(isHidden),
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                isHidden
-                    ? '${MoneyFormatter.currencySymbol} ••••••'
-                    : MoneyFormatter.currency(balance),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 34,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.8,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  balance >= 0
-                      ? Icons.trending_up_rounded
-                      : Icons.trending_down_rounded,
-                  color: Colors.white70,
-                  size: 17,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    balance >= 0
-                        ? 'You are in a positive balance.'
-                        : 'Cash out is higher than cash in.',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'CURRENT BALANCE',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: fg.withValues(alpha: 0.78),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
                     ),
+                    IconButton(
+                      tooltip: isHidden ? 'Show balance' : 'Hide balance',
+                      onPressed: onToggleVisibility,
+                      style: IconButton.styleFrom(
+                        foregroundColor: fg,
+                        backgroundColor: chipBg,
+                        minimumSize: const Size(40, 40),
+                      ),
+                      icon: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        child: Icon(
+                          isHidden
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          key: ValueKey(isHidden),
+                          size: 19,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  transitionBuilder: (child, animation) =>
+                      FadeTransition(opacity: animation, child: child),
+                  child: FittedBox(
+                    key: ValueKey(isHidden),
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      isHidden
+                          ? '${MoneyFormatter.currencySymbol} ••••••'
+                          : MoneyFormatter.currency(balance),
+                      style: theme.textTheme.headlineLarge?.copyWith(
+                        color: fg,
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: chipBg,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        balance >= 0
+                            ? Icons.trending_up_rounded
+                            : Icons.trending_down_rounded,
+                        color: fg,
+                        size: 17,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          balance >= 0
+                              ? 'You are in a positive balance.'
+                              : 'Cash out is higher than cash in.',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: fg,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

@@ -14,10 +14,12 @@ import 'providers/savings_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/transaction_provider.dart';
 import 'services/database_service.dart';
+import 'services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppInfo.init();
+  await NotificationService.init();
 
   runApp(
     MultiProvider(

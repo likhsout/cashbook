@@ -3,10 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_shapes.dart';
 import '../../models/debt_model.dart';
 import '../../models/debt_payment_model.dart';
 import '../../providers/debt_provider.dart';
 import '../../utils/money_formatter.dart';
+import '../../widgets/bottom_search_bar.dart';
+import '../../widgets/expressive_sheet.dart';
 import '../../widgets/scrolling_subtitle.dart';
 import 'widgets/debt_card.dart';
 import 'widgets/debt_details_sheet.dart';
@@ -80,10 +84,8 @@ class _DebtScreenState extends State<DebtScreen> {
   }
 
   Future<void> _addDebt() async {
-    final draft = await showModalBottomSheet<DebtDraft>(
+    final draft = await showExpressiveModalSheet<DebtDraft>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) => const DebtEditorSheet(),
     );
 
@@ -113,10 +115,8 @@ class _DebtScreenState extends State<DebtScreen> {
   }
 
   Future<void> _editDebt(DebtItem item) async {
-    final draft = await showModalBottomSheet<DebtDraft>(
+    final draft = await showExpressiveModalSheet<DebtDraft>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) => DebtEditorSheet(item: item),
     );
 
@@ -284,10 +284,8 @@ class _DebtScreenState extends State<DebtScreen> {
 
     if (remaining <= 0) return;
 
-    final draft = await showModalBottomSheet<PaymentDraft>(
+    final draft = await showExpressiveModalSheet<PaymentDraft>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) => DebtPaymentSheet(debt: debt, remaining: remaining),
     );
 
@@ -318,10 +316,8 @@ class _DebtScreenState extends State<DebtScreen> {
     final provider = context.read<DebtProvider>();
     if (provider.remainingFor(debt) <= 0) return;
 
-    final draft = await showModalBottomSheet<DueExtensionDraft>(
+    final draft = await showExpressiveModalSheet<DueExtensionDraft>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) => DebtDueExtensionSheet(debt: debt),
     );
 
@@ -355,10 +351,8 @@ class _DebtScreenState extends State<DebtScreen> {
     final provider = context.read<DebtProvider>();
     final maxAmount = provider.remainingFor(debt) + payment.amount;
 
-    final draft = await showModalBottomSheet<PaymentDraft>(
+    final draft = await showExpressiveModalSheet<PaymentDraft>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) =>
           DebtPaymentSheet(debt: debt, remaining: maxAmount, payment: payment),
     );
@@ -455,10 +449,8 @@ class _DebtScreenState extends State<DebtScreen> {
     await HapticFeedback.selectionClick();
     if (!mounted) return;
 
-    await showModalBottomSheet<void>(
+    await showExpressiveModalSheet<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (sheetContext) {
         return DebtDetailsSheet(
           item: item,
@@ -474,31 +466,55 @@ class _DebtScreenState extends State<DebtScreen> {
   }
 
   Future<void> _chooseSort() async {
-    final selected = await showModalBottomSheet<DebtSort>(
+    final selected = await showExpressiveModalSheet<DebtSort>(
       context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Sort Debt',
-                style: Theme.of(sheetContext).textTheme.titleLarge,
+      builder: (sheetContext) => ExpressiveSheet(
+        title: 'Sort Debt',
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(DebtSort.values.length, (index) {
+            final sort = DebtSort.values[index];
+            final selectedSort = _sort == sort;
+            final sheetScheme = Theme.of(sheetContext).colorScheme;
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: index == DebtSort.values.length - 1 ? 0 : 4,
               ),
-              const SizedBox(height: 10),
-              for (final sort in DebtSort.values)
-                ListTile(
+              child: Material(
+                color: selectedSort
+                    ? sheetScheme.primaryContainer
+                    : sheetScheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
                   onTap: () => Navigator.pop(sheetContext, sort),
-                  leading: Icon(debtSortIcon(sort)),
-                  title: Text(debtSortLabel(sort)),
-                  trailing: _sort == sort
-                      ? const Icon(Icons.check_rounded)
+                  leading: Icon(
+                    debtSortIcon(sort),
+                    color: selectedSort
+                        ? sheetScheme.onPrimaryContainer
+                        : sheetScheme.onSurfaceVariant,
+                  ),
+                  title: Text(
+                    debtSortLabel(sort),
+                    style: TextStyle(
+                      fontWeight: selectedSort
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                      color: selectedSort
+                          ? sheetScheme.onPrimaryContainer
+                          : sheetScheme.onSurface,
+                    ),
+                  ),
+                  trailing: selectedSort
+                      ? Icon(
+                          Icons.check_rounded,
+                          color: sheetScheme.onPrimaryContainer,
+                        )
                       : null,
                 ),
-            ],
-          ),
+              ),
+            );
+          }),
         ),
       ),
     );
@@ -626,199 +642,204 @@ class _DebtScreenState extends State<DebtScreen> {
             tooltip: 'Add debt',
             onPressed: _addDebt,
             style: IconButton.styleFrom(
-              backgroundColor: Theme.of(
-                context,
-              ).colorScheme.primary.withValues(alpha: 0.14),
-              foregroundColor: Theme.of(context).colorScheme.primary,
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
             ),
             icon: const Icon(Icons.add_rounded),
           ),
           const SizedBox(width: 10),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: provider.load,
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(14, 2, 14, 24),
-          children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              child: _searchOpen
-                  ? Card(
-                      key: const ValueKey('debt-search'),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: TextField(
-                          autofocus: true,
-                          onChanged: (value) => setState(() => _query = value),
-                          decoration: const InputDecoration(
-                            hintText: 'Search person, note, status or amount',
-                            prefixIcon: Icon(Icons.search_rounded),
-                          ),
-                        ),
+      body: Stack(
+        children: [
+          RefreshIndicator(
+            onRefresh: provider.load,
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(14, 2, 14, _searchOpen ? 92 : 24),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: DebtSummaryCard(
+                        title: 'You Owe',
+                        amount: provider.totalYouOwe,
+                        icon: Icons.call_made_rounded,
+                        color: AppSemanticColors.expense(context),
                       ),
-                    )
-                  : const SizedBox.shrink(key: ValueKey('no-debt-search')),
-            ),
-            if (_searchOpen) const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: DebtSummaryCard(
-                    title: 'You Owe',
-                    amount: provider.totalYouOwe,
-                    icon: Icons.call_made_rounded,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: DebtSummaryCard(
-                    title: 'Owed to You',
-                    amount: provider.totalOwedToYou,
-                    icon: Icons.call_received_rounded,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            DebtNetPositionCard(
-              netPosition: provider.netPosition,
-              openCount: provider.openCount,
-              overdueCount: provider.overdueCount,
-              dueSoonCount: provider.dueSoonCount,
-            ),
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  DebtCustomFilterChip(
-                    label: 'All',
-                    selected: _filter == DebtFilter.all,
-                    onTap: () => setState(() {
-                      _filter = DebtFilter.all;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  DebtCustomFilterChip(
-                    label: 'You Owe',
-                    selected: _filter == DebtFilter.youOwe,
-                    onTap: () => setState(() {
-                      _filter = DebtFilter.youOwe;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  DebtCustomFilterChip(
-                    label: 'Owed to You',
-                    selected: _filter == DebtFilter.owedToYou,
-                    onTap: () => setState(() {
-                      _filter = DebtFilter.owedToYou;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  DebtCustomFilterChip(
-                    label: 'Open',
-                    selected: _filter == DebtFilter.open,
-                    onTap: () => setState(() {
-                      _filter = DebtFilter.open;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  DebtCustomFilterChip(
-                    label: 'Overdue',
-                    selected: _filter == DebtFilter.overdue,
-                    onTap: () => setState(() {
-                      _filter = DebtFilter.overdue;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  DebtCustomFilterChip(
-                    label: 'Paid',
-                    selected: _filter == DebtFilter.paid,
-                    onTap: () => setState(() {
-                      _filter = DebtFilter.paid;
-                    }),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${filtered.length} shown • ${debtSortLabel(_sort)}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-                if (_filter != DebtFilter.paid)
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
-                    onPressed: () {
-                      setState(() => _showPaid = !_showPaid);
-                    },
-                    icon: Icon(
-                      _showPaid
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      size: 16,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DebtSummaryCard(
+                        title: 'Owed to You',
+                        amount: provider.totalOwedToYou,
+                        icon: Icons.call_received_rounded,
+                        color: AppSemanticColors.income(context),
+                      ),
                     ),
-                    label: Text(_showPaid ? 'Hide Paid' : 'Show Paid'),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                DebtNetPositionCard(
+                  netPosition: provider.netPosition,
+                  openCount: provider.openCount,
+                  overdueCount: provider.overdueCount,
+                  dueSoonCount: provider.dueSoonCount,
+                ),
+                const SizedBox(height: 12),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      DebtCustomFilterChip(
+                        label: 'All',
+                        selected: _filter == DebtFilter.all,
+                        onTap: () => setState(() {
+                          _filter = DebtFilter.all;
+                        }),
+                      ),
+                      const SizedBox(width: 8),
+                      DebtCustomFilterChip(
+                        label: 'You Owe',
+                        selected: _filter == DebtFilter.youOwe,
+                        onTap: () => setState(() {
+                          _filter = DebtFilter.youOwe;
+                        }),
+                      ),
+                      const SizedBox(width: 8),
+                      DebtCustomFilterChip(
+                        label: 'Owed to You',
+                        selected: _filter == DebtFilter.owedToYou,
+                        onTap: () => setState(() {
+                          _filter = DebtFilter.owedToYou;
+                        }),
+                      ),
+                      const SizedBox(width: 8),
+                      DebtCustomFilterChip(
+                        label: 'Open',
+                        selected: _filter == DebtFilter.open,
+                        onTap: () => setState(() {
+                          _filter = DebtFilter.open;
+                        }),
+                      ),
+                      const SizedBox(width: 8),
+                      DebtCustomFilterChip(
+                        label: 'Overdue',
+                        selected: _filter == DebtFilter.overdue,
+                        onTap: () => setState(() {
+                          _filter = DebtFilter.overdue;
+                        }),
+                      ),
+                      const SizedBox(width: 8),
+                      DebtCustomFilterChip(
+                        label: 'Paid',
+                        selected: _filter == DebtFilter.paid,
+                        onTap: () => setState(() {
+                          _filter = DebtFilter.paid;
+                        }),
+                      ),
+                    ],
                   ),
-                if (_filter != DebtFilter.all || _query.isNotEmpty)
-                  IconButton(
-                    tooltip: 'Reset filters',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () {
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${filtered.length} shown • ${debtSortLabel(_sort)}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    if (_filter != DebtFilter.paid)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        onPressed: () {
+                          setState(() => _showPaid = !_showPaid);
+                        },
+                        icon: Icon(
+                          _showPaid
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 16,
+                        ),
+                        label: Text(_showPaid ? 'Hide Paid' : 'Show Paid'),
+                      ),
+                    if (_filter != DebtFilter.all || _query.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Reset filters',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          setState(() {
+                            _filter = DebtFilter.all;
+                            _query = '';
+                          });
+                        },
+                        icon: const Icon(Icons.restart_alt_rounded, size: 19),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (provider.loading && provider.items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 70),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (filtered.isEmpty)
+                  DebtEmptyView(
+                    hasFilters: _filter != DebtFilter.all || _query.isNotEmpty,
+                    onAdd: _addDebt,
+                    onReset: () {
                       setState(() {
                         _filter = DebtFilter.all;
                         _query = '';
                       });
                     },
-                    icon: const Icon(Icons.restart_alt_rounded, size: 19),
-                  ),
+                  )
+                else
+                  ...List.generate(filtered.length, (index) {
+                    final item = filtered[index];
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        bottom: index == filtered.length - 1
+                            ? 0
+                            : AppShapes.groupedGap,
+                      ),
+                      child: DebtTile(
+                        item: item,
+                        remaining: provider.remainingFor(item),
+                        paid: provider.paidFor(item),
+                        progress: provider.progressFor(item),
+                        status: provider.statusFor(item),
+                        extensionCount: provider.extensionCountFor(item),
+                        borderRadius: AppShapes.groupedCornerRadius(
+                          index,
+                          filtered.length,
+                        ),
+                        onTap: () => _openDetails(item),
+                        onPayment: provider.remainingFor(item) <= 0
+                            ? null
+                            : () => _addPayment(item),
+                      ),
+                    );
+                  }),
               ],
             ),
-            const SizedBox(height: 8),
-            if (provider.loading && provider.items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 70),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (filtered.isEmpty)
-              DebtEmptyView(
-                hasFilters: _filter != DebtFilter.all || _query.isNotEmpty,
-                onAdd: _addDebt,
-                onReset: () {
-                  setState(() {
-                    _filter = DebtFilter.all;
-                    _query = '';
-                  });
-                },
-              )
-            else
-              ...filtered.map(
-                (item) => DebtTile(
-                  item: item,
-                  remaining: provider.remainingFor(item),
-                  paid: provider.paidFor(item),
-                  progress: provider.progressFor(item),
-                  status: provider.statusFor(item),
-                  extensionCount: provider.extensionCountFor(item),
-                  onTap: () => _openDetails(item),
-                  onPayment: provider.remainingFor(item) <= 0
-                      ? null
-                      : () => _addPayment(item),
-                ),
-              ),
-          ],
-        ),
+          ),
+          BottomSearchBar(
+            isOpen: _searchOpen,
+            hintText: 'Search person, note, status or amount',
+            query: _query,
+            restingBottomOffset: 14,
+            onChanged: (value) => setState(() => _query = value),
+            onClose: () => setState(() {
+              _searchOpen = false;
+              _query = '';
+            }),
+          ),
+        ],
       ),
     );
   }

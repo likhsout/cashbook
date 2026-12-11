@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../widgets/expressive_pressable.dart';
+import '../../../widgets/expressive_sheet.dart';
 import '../../../widgets/month_picker_dialog.dart';
 import 'transaction_models.dart';
 
@@ -61,192 +63,184 @@ class _TransactionFilterSheetState extends State<TransactionFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Filter & Sort',
-              style: Theme.of(context).textTheme.titleLarge,
+    final scheme = Theme.of(context).colorScheme;
+
+    return ExpressiveSheet(
+      title: 'Filter & Sort',
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const FilterSectionTitle('Activity Type'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              VisibleChoiceChip(
+                label: 'All',
+                selected: _tempType == TransactionTypeFilter.all,
+                onSelected: () =>
+                    setState(() => _tempType = TransactionTypeFilter.all),
+              ),
+              VisibleChoiceChip(
+                label: 'Cash In',
+                selected: _tempType == TransactionTypeFilter.income,
+                semanticColor: AppSemanticColors.income(context),
+                onSelected: () =>
+                    setState(() => _tempType = TransactionTypeFilter.income),
+              ),
+              VisibleChoiceChip(
+                label: 'Cash Out',
+                selected: _tempType == TransactionTypeFilter.expense,
+                semanticColor: AppSemanticColors.expense(context),
+                onSelected: () =>
+                    setState(() => _tempType = TransactionTypeFilter.expense),
+              ),
+              VisibleChoiceChip(
+                label: 'Savings',
+                selected: _tempType == TransactionTypeFilter.savings,
+                semanticColor: AppSemanticColors.savings(context),
+                onSelected: () =>
+                    setState(() => _tempType = TransactionTypeFilter.savings),
+              ),
+              VisibleChoiceChip(
+                label: 'Debt',
+                selected: _tempType == TransactionTypeFilter.debt,
+                semanticColor: scheme.primary,
+                onSelected: () =>
+                    setState(() => _tempType = TransactionTypeFilter.debt),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          const FilterSectionTitle('Date'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final option in DateFilter.values.where(
+                (item) => item != DateFilter.custom,
+              ))
+                VisibleChoiceChip(
+                  label: transactionDateChipLabel(option),
+                  selected: _tempDate == option,
+                  onSelected: () => setState(() => _tempDate = option),
+                ),
+              VisibleChoiceChip(
+                label: 'Pick Month',
+                selected: false,
+                onSelected: () async {
+                  final picked = await MonthPickerDialog.show(
+                    context,
+                    initialMonth: _tempRange?.start ?? DateTime.now(),
+                  );
+                  if (picked == null) return;
+                  final start = DateTime(picked.year, picked.month, 1);
+                  final lastDay = DateTime(picked.year, picked.month + 1, 0);
+                  setState(() {
+                    _tempRange = DateTimeRange(start: start, end: lastDay);
+                    _tempDate = DateFilter.custom;
+                  });
+                },
+              ),
+              VisibleChoiceChip(
+                label: _tempRange == null
+                    ? 'Custom Range'
+                    : '${DateFormat('dd MMM').format(_tempRange!.start)} - '
+                          '${DateFormat('dd MMM').format(_tempRange!.end)}',
+                selected: _tempDate == DateFilter.custom,
+                onSelected: () async {
+                  final picked = await _pickCustomRange(_tempRange);
+                  if (picked == null) return;
+                  setState(() {
+                    _tempRange = picked;
+                    _tempDate = DateFilter.custom;
+                  });
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          const FilterSectionTitle('Category'),
+          const SizedBox(height: 6),
+          Text(
+            'Category applies to Cash In / Cash Out. Savings activity '
+            'is hidden when a category filter is active.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              VisibleChoiceChip(
+                label: 'All Categories',
+                selected: _tempCategory == null,
+                onSelected: () => setState(() => _tempCategory = null),
+              ),
+              ...widget.categories.map(
+                (category) => VisibleChoiceChip(
+                  label: category,
+                  selected: _tempCategory == category,
+                  onSelected: () => setState(() => _tempCategory = category),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          const FilterSectionTitle('Sort'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: TransactionSort.values.map((sort) {
+              return VisibleChoiceChip(
+                label: transactionSortLabelFor(sort),
+                selected: _tempSort == sort,
+                onSelected: () => setState(() => _tempSort = sort),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+      footer: Row(
+        children: [
+          Expanded(
+            child: FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                backgroundColor: scheme.surfaceContainerLowest,
+                foregroundColor: scheme.onSurface,
+              ),
+              onPressed: () {
+                setState(() {
+                  _tempType = TransactionTypeFilter.all;
+                  _tempDate = DateFilter.all;
+                  _tempSort = TransactionSort.newest;
+                  _tempCategory = null;
+                  _tempRange = null;
+                });
+              },
+              child: const Text('Reset'),
             ),
-            const SizedBox(height: 20),
-            const FilterSectionTitle('Activity Type'),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                VisibleChoiceChip(
-                  label: 'All',
-                  selected: _tempType == TransactionTypeFilter.all,
-                  onSelected: () => setState(
-                    () => _tempType = TransactionTypeFilter.all,
-                  ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                TransactionFilterResult(
+                  type: _tempType,
+                  date: _tempDate,
+                  sort: _tempSort,
+                  category: _tempCategory,
+                  range: _tempRange,
                 ),
-                VisibleChoiceChip(
-                  label: 'Cash In',
-                  selected: _tempType == TransactionTypeFilter.income,
-                  semanticColor: AppSemanticColors.income(context),
-                  onSelected: () => setState(
-                    () => _tempType = TransactionTypeFilter.income,
-                  ),
-                ),
-                VisibleChoiceChip(
-                  label: 'Cash Out',
-                  selected: _tempType == TransactionTypeFilter.expense,
-                  semanticColor: AppSemanticColors.expense(context),
-                  onSelected: () => setState(
-                    () => _tempType = TransactionTypeFilter.expense,
-                  ),
-                ),
-                VisibleChoiceChip(
-                  label: 'Savings',
-                  selected: _tempType == TransactionTypeFilter.savings,
-                  semanticColor: AppSemanticColors.savings(context),
-                  onSelected: () => setState(
-                    () => _tempType = TransactionTypeFilter.savings,
-                  ),
-                ),
-                VisibleChoiceChip(
-                  label: 'Debt',
-                  selected: _tempType == TransactionTypeFilter.debt,
-                  semanticColor: Theme.of(context).colorScheme.primary,
-                  onSelected: () => setState(
-                    () => _tempType = TransactionTypeFilter.debt,
-                  ),
-                ),
-              ],
+              ),
+              child: const Text('Apply'),
             ),
-            const SizedBox(height: 22),
-            const FilterSectionTitle('Date'),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final option in DateFilter.values.where(
-                  (item) => item != DateFilter.custom,
-                ))
-                  VisibleChoiceChip(
-                    label: transactionDateChipLabel(option),
-                    selected: _tempDate == option,
-                    onSelected: () => setState(() => _tempDate = option),
-                  ),
-                VisibleChoiceChip(
-                  label: 'Pick Month',
-                  selected: false,
-                  onSelected: () async {
-                    final picked = await MonthPickerDialog.show(
-                      context,
-                      initialMonth: _tempRange?.start ?? DateTime.now(),
-                    );
-                    if (picked == null) return;
-                    final start = DateTime(picked.year, picked.month, 1);
-                    final lastDay = DateTime(picked.year, picked.month + 1, 0);
-                    setState(() {
-                      _tempRange = DateTimeRange(start: start, end: lastDay);
-                      _tempDate = DateFilter.custom;
-                    });
-                  },
-                ),
-                VisibleChoiceChip(
-                  label: _tempRange == null
-                      ? 'Custom Range'
-                      : '${DateFormat('dd MMM').format(_tempRange!.start)} - '
-                            '${DateFormat('dd MMM').format(_tempRange!.end)}',
-                  selected: _tempDate == DateFilter.custom,
-                  onSelected: () async {
-                    final picked = await _pickCustomRange(_tempRange);
-                    if (picked == null) return;
-                    setState(() {
-                      _tempRange = picked;
-                      _tempDate = DateFilter.custom;
-                    });
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            const FilterSectionTitle('Category'),
-            const SizedBox(height: 6),
-            Text(
-              'Category applies to Cash In / Cash Out. Savings activity '
-              'is hidden when a category filter is active.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                VisibleChoiceChip(
-                  label: 'All Categories',
-                  selected: _tempCategory == null,
-                  onSelected: () => setState(() => _tempCategory = null),
-                ),
-                ...widget.categories.map(
-                  (category) => VisibleChoiceChip(
-                    label: category,
-                    selected: _tempCategory == category,
-                    onSelected: () =>
-                        setState(() => _tempCategory = category),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            const FilterSectionTitle('Sort'),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: TransactionSort.values.map((sort) {
-                return VisibleChoiceChip(
-                  label: transactionSortLabelFor(sort),
-                  selected: _tempSort == sort,
-                  onSelected: () => setState(() => _tempSort = sort),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      setState(() {
-                        _tempType = TransactionTypeFilter.all;
-                        _tempDate = DateFilter.all;
-                        _tempSort = TransactionSort.newest;
-                        _tempCategory = null;
-                        _tempRange = null;
-                      });
-                    },
-                    child: const Text('Reset'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => Navigator.pop(
-                      context,
-                      TransactionFilterResult(
-                        type: _tempType,
-                        date: _tempDate,
-                        sort: _tempSort,
-                        category: _tempCategory,
-                        range: _tempRange,
-                      ),
-                    ),
-                    child: const Text('Apply'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -259,7 +253,14 @@ class FilterSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(text, style: Theme.of(context).textTheme.titleSmall);
+    return Text(
+      text.toUpperCase(),
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+        color: Theme.of(context).colorScheme.primary,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.0,
+      ),
+    );
   }
 }
 
@@ -281,26 +282,25 @@ class VisibleChoiceChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final activeColor = semanticColor ?? scheme.primary;
-    final foreground = selected ? activeColor : scheme.onSurface;
+    final pair = AppSemanticColors.pillPair(context, activeColor);
 
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          color: foreground,
-          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 40),
+      child: ExpressivePressable(
+        onTap: onSelected,
+        color: selected ? pair.background : scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: selected ? pair.foreground : scheme.onSurface,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            ),
+          ),
         ),
       ),
-      selected: selected,
-      showCheckmark: false,
-      backgroundColor: scheme.surfaceContainerLow,
-      selectedColor: activeColor.withValues(alpha: 0.14),
-      side: BorderSide(
-        color: selected
-            ? activeColor.withValues(alpha: 0.62)
-            : Theme.of(context).dividerColor,
-      ),
-      onSelected: (_) => onSelected(),
     );
   }
 }

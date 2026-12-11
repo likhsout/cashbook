@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../utils/money_formatter.dart';
 
 class DonutChartData {
@@ -48,7 +49,7 @@ class _DonutChartState extends State<DonutChart>
     );
     _animation = CurvedAnimation(
       parent: _animController,
-      curve: Curves.easeOutCubic,
+      curve: AppMotion.standardCurve,
     );
     _animController.forward();
   }
@@ -132,8 +133,11 @@ class _DonutChartState extends State<DonutChart>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.pie_chart_outline_rounded,
-                  size: 48, color: scheme.onSurfaceVariant.withValues(alpha: 0.4)),
+              Icon(
+                Icons.pie_chart_outline_rounded,
+                size: 48,
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+              ),
               const SizedBox(height: 10),
               Text(
                 'No data for selected period',
@@ -147,7 +151,8 @@ class _DonutChartState extends State<DonutChart>
       );
     }
 
-    final selected = _selectedIndex != null && _selectedIndex! < widget.items.length
+    final selected =
+        _selectedIndex != null && _selectedIndex! < widget.items.length
         ? widget.items[_selectedIndex!]
         : null;
 
@@ -217,7 +222,9 @@ class _DonutChartState extends State<DonutChart>
                             const SizedBox(height: 2),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: selected!.color.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(99),
@@ -236,7 +243,9 @@ class _DonutChartState extends State<DonutChart>
                             Text(
                               'Tap slice to inspect',
                               style: TextStyle(
-                                color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                color: scheme.onSurfaceVariant.withValues(
+                                  alpha: 0.6,
+                                ),
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -293,7 +302,7 @@ class _DonutChartPainter extends CustomPainter {
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = currentThickness
-        ..strokeCap = StrokeCap.butt;
+        ..strokeCap = StrokeCap.round;
 
       if (isAnySelected && !isSelected) {
         paint.color = item.color.withValues(alpha: 0.35);
@@ -301,18 +310,18 @@ class _DonutChartPainter extends CustomPainter {
         paint.color = item.color;
       }
 
-      // Draw slice arc with small 1.5 degree gap between slices
-      final gap = items.length > 1 ? 0.03 : 0.0;
+      // Leave extra gap when caps are rounded so round caps don't overlap.
+      final capAngularGap =
+          (currentThickness /
+          math.max(1.0, currentRadius - currentThickness / 2));
+      final gap = items.length > 1 ? math.max(0.05, capAngularGap * 0.9) : 0.0;
       final effectiveSweep = math.max(0.0, sweepAngle - gap);
 
-      final rect = Rect.fromCircle(center: center, radius: currentRadius - currentThickness / 2);
-      canvas.drawArc(
-        rect,
-        startAngle + gap / 2,
-        effectiveSweep,
-        false,
-        paint,
+      final rect = Rect.fromCircle(
+        center: center,
+        radius: currentRadius - currentThickness / 2,
       );
+      canvas.drawArc(rect, startAngle + gap / 2, effectiveSweep, false, paint);
 
       startAngle += sweepAngle;
     }

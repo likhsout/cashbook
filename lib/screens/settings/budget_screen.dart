@@ -4,13 +4,17 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_shapes.dart';
 import '../../providers/budget_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../utils/amount_expression.dart';
 import '../../utils/money_formatter.dart';
 import '../../widgets/animated_progress_bar.dart';
+import '../../widgets/expressive_pressable.dart';
+import '../../widgets/metric_percent_text.dart';
 import '../../widgets/month_picker_dialog.dart';
+import '../../widgets/section_header.dart';
 import '../../widgets/smart_amount_field.dart';
 
 class BudgetScreen extends StatefulWidget {
@@ -87,6 +91,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              scrollable: true,
               title: Text('$category Budget'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -252,7 +257,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             },
                             borderRadius: BorderRadius.circular(10),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 4,
+                                horizontal: 8,
+                              ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 mainAxisSize: MainAxisSize.min,
@@ -268,7 +276,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                         ?.copyWith(fontWeight: FontWeight.w800),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(Icons.arrow_drop_down_rounded, size: 20),
+                                  const Icon(
+                                    Icons.arrow_drop_down_rounded,
+                                    size: 20,
+                                  ),
                                 ],
                               ),
                             ),
@@ -326,17 +337,23 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         if (totalBudget > 0)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
+                              horizontal: 11,
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: statusColor.withValues(alpha: 0.11),
-                              borderRadius: BorderRadius.circular(12),
+                              color: AppSemanticColors.pillPair(
+                                context,
+                                statusColor,
+                              ).background,
+                              borderRadius: BorderRadius.circular(999),
                             ),
-                            child: Text(
-                              '${(progress * 100).toStringAsFixed(0)}%',
+                            child: MetricPercentText(
+                              (progress * 100).toStringAsFixed(0),
                               style: TextStyle(
-                                color: statusColor,
+                                color: AppSemanticColors.pillPair(
+                                  context,
+                                  statusColor,
+                                ).foreground,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -458,10 +475,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   transactions,
                 );
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(22),
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: ExpressivePressable(
+                    color: Theme.of(context).colorScheme.surfaceContainer,
+                    elevated: true,
+                    borderRadius: BorderRadius.circular(
+                      AppShapes.heroCardRadius,
+                    ),
                     onTap: () async {
                       await HapticFeedback.selectionClick();
                       if (!mounted) return;
@@ -508,11 +529,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                     style: TextStyle(
                                       color: color,
                                       fontWeight: FontWeight.w700,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
                                   ),
                                   const SizedBox(height: 3),
-                                  Text(
-                                    '${(categoryProgress * 100).toStringAsFixed(0)}%',
+                                  MetricPercentText(
+                                    (categoryProgress * 100).toStringAsFixed(0),
                                     style: Theme.of(
                                       context,
                                     ).textTheme.bodySmall,
@@ -525,6 +549,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           AnimatedProgressBar(
                             value: categoryProgress,
                             height: 8,
+                            color: color,
                           ),
                         ],
                       ),
@@ -534,56 +559,96 @@ class _BudgetScreenState extends State<BudgetScreen> {
               }),
             if (notBudgeted.isNotEmpty) ...[
               const SizedBox(height: 22),
-              Text(
-                'Not Budgeted',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              const SectionHeader(title: 'Not Budgeted'),
               const SizedBox(height: 5),
               Text(
                 'Tap a category to add a monthly limit.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 10),
-              ...notBudgeted.map((category) {
+              ...List.generate(notBudgeted.length, (index) {
+                final category = notBudgeted[index];
                 final previousSpend = _previousMonthSpend(
                   category.name,
                   selected,
                   transactions,
                 );
+                final scheme = Theme.of(context).colorScheme;
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 9),
-                  child: ListTile(
+                return Padding(
+                  padding: EdgeInsets.only(
+                    bottom: index == notBudgeted.length - 1
+                        ? 0
+                        : AppShapes.groupedGap,
+                  ),
+                  child: ExpressivePressable(
+                    color: scheme.surfaceContainer,
+                    elevated: true,
+                    borderRadius: AppShapes.groupedCornerRadius(
+                      index,
+                      notBudgeted.length,
+                    ),
                     onTap: () => _setBudget(
                       category: category.name,
                       currentBudget: 0,
                       suggestedBudget: previousSpend,
                     ),
-                    leading: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(13),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
                       ),
-                      child: Icon(
-                        Icons.add_rounded,
-                        color: Theme.of(context).colorScheme.primary,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.add_rounded,
+                              color: scheme.onPrimaryContainer,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  category.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  previousSpend > 0
+                                      ? 'Last month: ${MoneyFormatter.currency(previousSpend)}'
+                                      : 'No previous month spending',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHighest,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    title: Text(
-                      category.name,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: previousSpend > 0
-                        ? Text(
-                            'Last month: '
-                            '${MoneyFormatter.currency(previousSpend)}',
-                          )
-                        : const Text('No previous month spending'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
                   ),
                 );
               }),

@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_shapes.dart';
 import '../../../models/savings_transfer_model.dart';
 import '../../../models/transaction_model.dart';
 import '../../../utils/money_formatter.dart';
+import '../../../widgets/expressive_polygon.dart';
+import '../../../widgets/expressive_sheet.dart';
 import 'transaction_models.dart';
 
 class CashDetailSheet extends StatelessWidget {
@@ -14,94 +17,108 @@ class CashDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final color = item.isIncome
         ? AppSemanticColors.income(context)
         : AppSemanticColors.expense(context);
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DetailHero(
-              icon: item.isIncome
-                  ? Icons.south_west_rounded
-                  : Icons.north_east_rounded,
-              color: color,
-              amount:
-                  '${item.isIncome ? '+' : '-'}${MoneyFormatter.currency(item.amount)}',
-              title: item.cleanNote.isEmpty ? item.category : item.cleanNote,
-              badge: item.isIncome ? 'Cash In' : 'Cash Out',
-            ),
-            const SizedBox(height: 18),
-            if (item.customBook != null)
-              DetailRow(
-                icon: Icons.folder_special_outlined,
-                label: 'Book',
-                value: item.customBook!,
+    return ExpressiveSheet(
+      title: 'Entry Details',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DetailHero(
+            icon: item.isIncome
+                ? Icons.south_west_rounded
+                : Icons.north_east_rounded,
+            color: color,
+            amount:
+                '${item.isIncome ? '+' : '-'}${MoneyFormatter.currency(item.amount)}',
+            title: item.cleanNote.isEmpty ? item.category : item.cleanNote,
+            badge: item.isIncome ? 'Cash In' : 'Cash Out',
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(
+                AppShapes.standaloneRowRadius,
               ),
-            DetailRow(
-              icon: Icons.category_outlined,
-              label: 'Category',
-              value: item.category,
             ),
-            DetailRow(
-              icon: Icons.calendar_today_outlined,
-              label: 'Date',
-              value: DateFormat('dd MMMM yyyy').format(item.date),
-            ),
-            DetailRow(
-              icon: Icons.schedule_rounded,
-              label: 'Time',
-              value: DateFormat('hh:mm a').format(item.date),
-            ),
-            if (item.cleanNote.isNotEmpty)
-              DetailRow(
-                icon: Icons.notes_rounded,
-                label: 'Note',
-                value: item.cleanNote,
-              ),
-            const SizedBox(height: 18),
-            Row(
+            child: Column(
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () =>
-                        Navigator.pop(context, CashAction.duplicate),
-                    icon: const Icon(Icons.copy_rounded),
-                    label: const Text('Duplicate'),
+                if (item.customBook != null)
+                  DetailRow(
+                    icon: Icons.folder_special_outlined,
+                    label: 'Book',
+                    value: item.customBook!,
                   ),
+                DetailRow(
+                  icon: Icons.category_outlined,
+                  label: 'Category',
+                  value: item.category,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => Navigator.pop(context, CashAction.edit),
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text('Edit'),
+                DetailRow(
+                  icon: Icons.calendar_today_outlined,
+                  label: 'Date',
+                  value: DateFormat('dd MMMM yyyy').format(item.date),
+                ),
+                DetailRow(
+                  icon: Icons.schedule_rounded,
+                  label: 'Time',
+                  value: DateFormat('hh:mm a').format(item.date),
+                ),
+                if (item.cleanNote.isNotEmpty)
+                  DetailRow(
+                    icon: Icons.notes_rounded,
+                    label: 'Note',
+                    value: item.cleanNote,
                   ),
-                ),
               ],
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: TextButton.icon(
-                onPressed: () => Navigator.pop(context, CashAction.delete),
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                label: Text(
-                  'Delete Transaction',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.error,
+          ),
+        ],
+      ),
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerLowest,
+                    foregroundColor: scheme.onSurface,
                   ),
+                  onPressed: () => Navigator.pop(context, CashAction.duplicate),
+                  icon: const Icon(Icons.copy_rounded),
+                  label: const Text('Duplicate'),
                 ),
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.pop(context, CashAction.edit),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Edit'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton.icon(
+              onPressed: () => Navigator.pop(context, CashAction.delete),
+              icon: Icon(Icons.delete_outline_rounded, color: scheme.error),
+              label: Text(
+                'Delete Transaction',
+                style: TextStyle(color: scheme.error),
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -114,69 +131,81 @@ class SavingsDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final color = item.isDeposit
         ? AppSemanticColors.savings(context)
         : AppSemanticColors.warning(context);
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DetailHero(
-              icon: item.isDeposit
-                  ? Icons.savings_outlined
-                  : Icons.undo_rounded,
-              color: color,
-              amount:
-                  '${item.isDeposit ? '+' : '-'}${MoneyFormatter.currency(item.amount)}',
-              title: item.isDeposit
-                  ? 'Added to Savings'
-                  : 'Withdrawn from Savings',
-              badge: 'Savings',
-            ),
-            const SizedBox(height: 18),
-            DetailRow(
-              icon: Icons.swap_horiz_rounded,
-              label: 'Type',
-              value: item.isDeposit
-                  ? 'Deposit'
-                  : 'Withdrawal',
-            ),
-            DetailRow(
-              icon: Icons.calendar_today_outlined,
-              label: 'Date',
-              value: DateFormat('dd MMMM yyyy').format(item.date),
-            ),
-            DetailRow(
-              icon: Icons.schedule_rounded,
-              label: 'Time',
-              value: DateFormat('hh:mm a').format(item.date),
-            ),
-            if (item.note.isNotEmpty)
-              DetailRow(
-                icon: Icons.notes_rounded,
-                label: 'Note',
-                value: item.note,
-              ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => Navigator.pop(context, true),
-                icon: const Icon(Icons.savings_outlined),
-                label: const Text('Manage Savings'),
+    return ExpressiveSheet(
+      title: 'Savings Transfer',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DetailHero(
+            icon: item.isDeposit ? Icons.savings_outlined : Icons.undo_rounded,
+            color: color,
+            amount:
+                '${item.isDeposit ? '+' : '-'}${MoneyFormatter.currency(item.amount)}',
+            title: item.isDeposit
+                ? 'Added to Savings'
+                : 'Withdrawn from Savings',
+            badge: 'Savings',
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(
+                AppShapes.standaloneRowRadius,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Savings transfers do not count as income or expense.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
+            child: Column(
+              children: [
+                DetailRow(
+                  icon: Icons.swap_horiz_rounded,
+                  label: 'Type',
+                  value: item.isDeposit ? 'Deposit' : 'Withdrawal',
+                ),
+                DetailRow(
+                  icon: Icons.calendar_today_outlined,
+                  label: 'Date',
+                  value: DateFormat('dd MMMM yyyy').format(item.date),
+                ),
+                DetailRow(
+                  icon: Icons.schedule_rounded,
+                  label: 'Time',
+                  value: DateFormat('hh:mm a').format(item.date),
+                ),
+                if (item.note.isNotEmpty)
+                  DetailRow(
+                    icon: Icons.notes_rounded,
+                    label: 'Note',
+                    value: item.note,
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => Navigator.pop(context, true),
+              icon: const Icon(Icons.savings_outlined),
+              label: const Text('Manage Savings'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Savings transfers do not count as income or expense.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
       ),
     );
   }
@@ -200,16 +229,17 @@ class DetailHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pill = AppSemanticColors.pillPair(context, color);
+
     return Column(
       children: [
-        Container(
-          width: 58,
-          height: 58,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Icon(icon, color: color, size: 26),
+        ExpressivePolygonBadge(
+          icon: icon,
+          shape: ExpressivePolygonShape.cookie9,
+          backgroundColor: pill.background,
+          iconColor: pill.foreground,
+          size: 62,
+          iconSize: 28,
         ),
         const SizedBox(height: 12),
         Text(
@@ -217,6 +247,7 @@ class DetailHero extends StatelessWidget {
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
             color: color,
             fontWeight: FontWeight.w800,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         const SizedBox(height: 6),
@@ -227,15 +258,15 @@ class DetailHero extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(12),
+            color: pill.background,
+            borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
             badge,
             style: TextStyle(
-              color: color,
+              color: pill.foreground,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),

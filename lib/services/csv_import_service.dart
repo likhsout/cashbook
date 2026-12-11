@@ -85,7 +85,8 @@ class CsvImportService {
 
     for (var i = firstDataLine; i < lines.length; i++) {
       final lineTokens = lines[i];
-      if (lineTokens.isEmpty || (lineTokens.length == 1 && lineTokens[0].trim().isEmpty)) {
+      if (lineTokens.isEmpty ||
+          (lineTokens.length == 1 && lineTokens[0].trim().isEmpty)) {
         continue;
       }
 
@@ -137,11 +138,11 @@ class CsvImportService {
         final name = row.category.trim();
         final key = '${name.toLowerCase()}|${row.type}';
         if (name.isNotEmpty && !existingCategories.contains(key)) {
-          await txn.insert(
-            'categories',
-            {'name': name, 'type': row.type, 'isDefault': 0},
-            conflictAlgorithm: ConflictAlgorithm.ignore,
-          );
+          await txn.insert('categories', {
+            'name': name,
+            'type': row.type,
+            'isDefault': 0,
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
           existingCategories.add(key);
         }
       }
@@ -164,10 +165,29 @@ class CsvImportService {
 
   static bool _looksLikeHeader(List<String> row) {
     const known = {
-      'date', 'datetime', 'time', 'timestamp', 'type', 'direction',
-      'transaction type', 'entry', 'amount', 'value', 'cost', 'total',
-      'price', 'category', 'group', 'tag', 'label', 'note', 'description',
-      'remark', 'memo', 'details', 'comment',
+      'date',
+      'datetime',
+      'time',
+      'timestamp',
+      'type',
+      'direction',
+      'transaction type',
+      'entry',
+      'amount',
+      'value',
+      'cost',
+      'total',
+      'price',
+      'category',
+      'group',
+      'tag',
+      'label',
+      'note',
+      'description',
+      'remark',
+      'memo',
+      'details',
+      'comment',
     };
     return row.any((cell) {
       final key = cell.trim().toLowerCase();
@@ -183,15 +203,35 @@ class CsvImportService {
     for (var i = 0; i < header.length; i++) {
       final key = header[i].trim().toLowerCase();
 
-      if (key == 'date' || key == 'datetime' || key == 'time' || key == 'timestamp' || key.contains('date')) {
+      if (key == 'date' ||
+          key == 'datetime' ||
+          key == 'time' ||
+          key == 'timestamp' ||
+          key.contains('date')) {
         map['date'] ??= i;
-      } else if (key == 'type' || key == 'direction' || key == 'transaction type' || key == 'entry') {
+      } else if (key == 'type' ||
+          key == 'direction' ||
+          key == 'transaction type' ||
+          key == 'entry') {
         map['type'] ??= i;
-      } else if (key == 'amount' || key == 'value' || key == 'cost' || key == 'total' || key == 'price' || key.contains('amount')) {
+      } else if (key == 'amount' ||
+          key == 'value' ||
+          key == 'cost' ||
+          key == 'total' ||
+          key == 'price' ||
+          key.contains('amount')) {
         map['amount'] ??= i;
-      } else if (key == 'category' || key == 'group' || key == 'tag' || key == 'label') {
+      } else if (key == 'category' ||
+          key == 'group' ||
+          key == 'tag' ||
+          key == 'label') {
         map['category'] ??= i;
-      } else if (key == 'note' || key == 'description' || key == 'remark' || key == 'memo' || key == 'details' || key == 'comment') {
+      } else if (key == 'note' ||
+          key == 'description' ||
+          key == 'remark' ||
+          key == 'memo' ||
+          key == 'details' ||
+          key == 'comment') {
         map['note'] ??= i;
       }
     }
@@ -259,7 +299,8 @@ class CsvImportService {
 
     // Duplicate Check
     final isDuplicate = existing.any((tx) {
-      final sameDay = tx.date.year == date.year &&
+      final sameDay =
+          tx.date.year == date.year &&
           tx.date.month == date.month &&
           tx.date.day == date.day;
       return sameDay &&
@@ -281,10 +322,18 @@ class CsvImportService {
 
   static String _normalizeType(String rawType, String rawAmount) {
     final t = rawType.trim().toLowerCase();
-    if (t == 'income' || t == 'credit' || t == 'deposit' || t == 'in' || t == '+') {
+    if (t == 'income' ||
+        t == 'credit' ||
+        t == 'deposit' ||
+        t == 'in' ||
+        t == '+') {
       return 'income';
     }
-    if (t == 'expense' || t == 'debit' || t == 'withdrawal' || t == 'out' || t == '-') {
+    if (t == 'expense' ||
+        t == 'debit' ||
+        t == 'withdrawal' ||
+        t == 'out' ||
+        t == '-') {
       return 'expense';
     }
 
@@ -300,9 +349,7 @@ class CsvImportService {
   }
 
   static int? _parseAmount(String raw) {
-    var cleaned = raw
-        .replaceAll(RegExp(r'[^0-9.-]'), '')
-        .replaceAll(',', '');
+    var cleaned = raw.replaceAll(RegExp(r'[^0-9.-]'), '').replaceAll(',', '');
 
     if (cleaned.startsWith('-')) {
       cleaned = cleaned.substring(1);

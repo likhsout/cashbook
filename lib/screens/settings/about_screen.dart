@@ -6,7 +6,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_info.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_shapes.dart';
 import '../../services/app_update_service.dart';
+import '../../widgets/expressive_polygon.dart';
+import '../../widgets/expressive_pressable.dart';
+import '../../widgets/section_header.dart';
 import '../../widgets/update_checker_modal.dart';
 
 class AboutScreen extends StatefulWidget {
@@ -115,14 +119,14 @@ class _AboutScreenState extends State<AboutScreen> {
           const SizedBox(height: 20),
 
           // Developer & GitHub Card
-          const _SectionTitle('Developer & GitHub'),
-          const SizedBox(height: 8),
+          const SectionHeader(title: 'Developer & GitHub'),
+          const SizedBox(height: 10),
           _buildDeveloperCard(theme, scheme),
           const SizedBox(height: 20),
 
           // Changelog Timeline
-          const _SectionTitle('Version History & Changelog'),
-          const SizedBox(height: 8),
+          const SectionHeader(title: 'Version History & Changelog'),
+          const SizedBox(height: 10),
           _buildChangelogList(theme, scheme),
           const SizedBox(height: 20),
 
@@ -134,75 +138,78 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 
   Widget _buildHeroCard(ThemeData theme, ColorScheme scheme) {
-    return Card(
-      elevation: 0,
-      color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Column(
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [scheme.primary, scheme.secondary],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppShapes.heroCardRadius),
+      child: Stack(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(AppShapes.heroCardRadius),
+            ),
+            child: Column(
+              children: [
+                ExpressivePolygonBadge(
+                  icon: Icons.account_balance_wallet_rounded,
+                  shape: ExpressivePolygonShape.sunny,
+                  backgroundColor: scheme.primary,
+                  iconColor: scheme.onPrimary,
+                  size: 72,
+                  iconSize: 34,
                 ),
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: scheme.primary.withValues(alpha: 0.25),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
+                const SizedBox(height: 14),
+                Text(
+                  AppInfo.appName,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.5,
                   ),
-                ],
-              ),
-              child: const Icon(
-                Icons.account_balance_wallet_rounded,
-                color: Colors.white,
-                size: 38,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              AppInfo.appName,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              AppInfo.appTagline,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                AppInfo.fullVersion,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                  color: scheme.onPrimaryContainer,
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  AppInfo.appTagline,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onPrimaryContainer.withValues(alpha: 0.85),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    AppInfo.fullVersion,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: scheme.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExpressiveWatermark(
+                shape: ExpressivePolygonShape.sunny,
+                color: scheme.onPrimaryContainer,
+                watermarkSize: 124,
+                offset: const Offset(20, -20),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -212,348 +219,357 @@ class _AboutScreenState extends State<AboutScreen> {
     final isUpdateAvailable = result != null && result.hasUpdate;
     final isSuccess = result != null && result.isSuccess;
 
-    Color cardBorderColor = scheme.outlineVariant.withValues(alpha: 0.4);
-    if (isUpdateAvailable) {
-      cardBorderColor = scheme.primary.withValues(alpha: 0.6);
-    }
+    final statusInk = _isChecking
+        ? scheme.primary
+        : (isUpdateAvailable
+              ? AppSemanticColors.savings(context)
+              : (isSuccess
+                    ? AppSemanticColors.income(context)
+                    : AppSemanticColors.expense(context)));
+    final statusPill = AppSemanticColors.pillPair(context, statusInk);
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: cardBorderColor),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: _isChecking
-                        ? scheme.primary.withValues(alpha: 0.1)
-                        : (isUpdateAvailable
-                              ? AppSemanticColors.savings(
-                                  context,
-                                ).withValues(alpha: 0.15)
-                              : (isSuccess
-                                    ? AppSemanticColors.income(
-                                        context,
-                                      ).withValues(alpha: 0.12)
-                                    : scheme.error.withValues(alpha: 0.12))),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    _isChecking
-                        ? Icons.sync_rounded
-                        : (isUpdateAvailable
-                              ? Icons.system_update_rounded
-                              : (isSuccess
-                                    ? Icons.check_circle_outline_rounded
-                                    : Icons.cloud_off_rounded)),
-                    color: _isChecking
-                        ? scheme.primary
-                        : (isUpdateAvailable
-                              ? AppSemanticColors.savings(context)
-                              : (isSuccess
-                                    ? AppSemanticColors.income(context)
-                                    : scheme.error)),
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _isChecking
-                            ? 'Checking for updates...'
-                            : (isUpdateAvailable
-                                  ? 'Update Available: ${result.latestVersion}'
-                                  : (isSuccess
-                                        ? 'You\'re on the latest version'
-                                        : 'Update check failed')),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _lastCheckedTime != null
-                            ? 'Checked: ${DateFormat('hh:mm a').format(_lastCheckedTime!)}'
-                            : 'GitHub Releases API',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                if (!_isChecking) ...[
-                  IconButton(
-                    tooltip: 'Update Modal',
-                    onPressed: () => UpdateCheckerModal.show(context),
-                    icon: const Icon(Icons.open_in_full_rounded, size: 18),
-                  ),
-                  IconButton(
-                    tooltip: 'Check Again',
-                    onPressed: _checkForUpdates,
-                    icon: const Icon(Icons.refresh_rounded, size: 20),
-                  ),
-                ] else
-                  const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2.2),
-                    ),
-                  ),
-              ],
-            ),
-
-            if (isUpdateAvailable) ...[
-              const SizedBox(height: 12),
-              // Chips for Size and Date
-              Row(
-                children: [
-                  if (result.formattedApkSize != null) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.file_present_rounded, size: 13),
-                          const SizedBox(width: 4),
-                          Text(
-                            result.formattedApkSize!,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  if (result.publishedAt != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.calendar_today_rounded, size: 13),
-                          const SizedBox(width: 4),
-                          Text(
-                            DateFormat('MMM d, yyyy').format(result.publishedAt!),
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-              if (result.releaseNotes != null &&
-                  result.releaseNotes!.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (result.releaseTitle != null)
-                        Text(
-                          result.releaseTitle!,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      const SizedBox(height: 4),
-                      Text(
-                        result.releaseNotes!,
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  if (result.downloadUrl != null)
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () => _openUrl(result.downloadUrl!),
-                        icon: const Icon(Icons.download_rounded, size: 18),
-                        label: const Text('Download APK'),
-                      ),
-                    ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        _openUrl(result.htmlUrl ?? AppInfo.githubReleasesUrl),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                    label: const Text('View Release'),
-                  ),
-                ],
-              ),
-            ],
-
-            if (!isUpdateAvailable && isSuccess) ...[
-              const SizedBox(height: 10),
-              Text(
-                'Running v${AppInfo.currentVersion} (Build ${AppInfo.currentBuildNumber}). No new updates found on GitHub.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-
-            if (!isSuccess && result?.errorMessage != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                result!.errorMessage!,
-                style: TextStyle(fontSize: 12, color: scheme.error),
-              ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: () => _openUrl(AppInfo.githubReleasesUrl),
-                icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                label: const Text('Visit GitHub Releases page'),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDeveloperCard(ThemeData theme, ColorScheme scheme) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isUpdateAvailable
+            ? scheme.primaryContainer
+            : scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppShapes.standaloneRowRadius),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
-            ),
-            leading: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(14),
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: statusPill.background,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  _isChecking
+                      ? Icons.sync_rounded
+                      : (isUpdateAvailable
+                            ? Icons.system_update_rounded
+                            : (isSuccess
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.cloud_off_rounded)),
+                  color: statusPill.foreground,
+                  size: 20,
+                ),
               ),
-              child: const Icon(Icons.person_outline_rounded, size: 22),
-            ),
-            title: const Text(
-              '${AppInfo.developerName} (@${AppInfo.githubUsername})',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: const Text('Developer & Maintainer'),
-            trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-            onTap: () => _openUrl(AppInfo.githubUserUrl),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
-            ),
-            leading: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(14),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _isChecking
+                          ? 'Checking for updates...'
+                          : (isUpdateAvailable
+                                ? 'Update Available: ${result.latestVersion}'
+                                : (isSuccess
+                                      ? 'You\'re on the latest version'
+                                      : 'Update check failed')),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: isUpdateAvailable
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _lastCheckedTime != null
+                          ? 'Checked: ${DateFormat('hh:mm a').format(_lastCheckedTime!)}'
+                          : 'GitHub Releases API',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: isUpdateAvailable
+                            ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              child: const Icon(Icons.code_rounded, size: 22),
-            ),
-            title: const Text(
-              '${AppInfo.githubUsername}/${AppInfo.githubRepoName}',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: const Text('GitHub Source Code Repository'),
-            trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-            onTap: () => _openUrl(AppInfo.githubRepoUrl),
+              if (!_isChecking) ...[
+                IconButton(
+                  tooltip: 'Update Modal',
+                  onPressed: () => UpdateCheckerModal.show(context),
+                  icon: const Icon(Icons.open_in_full_rounded, size: 18),
+                ),
+                IconButton(
+                  tooltip: 'Check Again',
+                  onPressed: _checkForUpdates,
+                  icon: const Icon(Icons.refresh_rounded, size: 20),
+                ),
+              ] else
+                const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2.2),
+                  ),
+                ),
+            ],
           ),
-          const Divider(height: 1),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
+
+          if (isUpdateAvailable) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (result.formattedApkSize != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.file_present_rounded, size: 13),
+                        const SizedBox(width: 4),
+                        Text(
+                          result.formattedApkSize!,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                if (result.publishedAt != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.calendar_today_rounded, size: 13),
+                        const SizedBox(width: 4),
+                        Text(
+                          DateFormat('MMM d, yyyy').format(result.publishedAt!),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
-            leading: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(14),
+            if (result.releaseNotes != null &&
+                result.releaseNotes!.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (result.releaseTitle != null)
+                      Text(
+                        result.releaseTitle!,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      result.releaseNotes!,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-              child: const Icon(Icons.bug_report_outlined, size: 22),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (result.downloadUrl != null) ...[
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => _openUrl(result.downloadUrl!),
+                      icon: const Icon(Icons.download_rounded, size: 18),
+                      label: const Text('Download APK'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerLowest,
+                    foregroundColor: scheme.onSurface,
+                  ),
+                  onPressed: () =>
+                      _openUrl(result.htmlUrl ?? AppInfo.githubReleasesUrl),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                  label: const Text('View Release'),
+                ),
+              ],
             ),
-            title: const Text(
-              'Issue Tracker',
-              style: TextStyle(fontWeight: FontWeight.w700),
+          ],
+
+          if (!isUpdateAvailable && isSuccess) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Running v${AppInfo.currentVersion} (Build ${AppInfo.currentBuildNumber}). No new updates found on GitHub.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
-            subtitle: const Text('Report bugs or request new features'),
-            trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-            onTap: () => _openUrl(AppInfo.githubIssuesUrl),
-          ),
+          ],
+
+          if (!isSuccess && result?.errorMessage != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              result!.errorMessage!,
+              style: TextStyle(fontSize: 12, color: scheme.error),
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: () => _openUrl(AppInfo.githubReleasesUrl),
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: const Text('Visit GitHub Releases page'),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildChangelogList(ThemeData theme, ColorScheme scheme) {
+  Widget _buildDeveloperCard(ThemeData theme, ColorScheme scheme) {
+    final rows = [
+      (
+        icon: Icons.person_outline_rounded,
+        title: '${AppInfo.developerName} (@${AppInfo.githubUsername})',
+        subtitle: 'Developer & Maintainer',
+        url: AppInfo.githubUserUrl,
+      ),
+      (
+        icon: Icons.code_rounded,
+        title: '${AppInfo.githubUsername}/${AppInfo.githubRepoName}',
+        subtitle: 'GitHub Source Code Repository',
+        url: AppInfo.githubRepoUrl,
+      ),
+      (
+        icon: Icons.bug_report_outlined,
+        title: 'Issue Tracker',
+        subtitle: 'Report bugs or request new features',
+        url: AppInfo.githubIssuesUrl,
+      ),
+    ];
+
     return Column(
-      children: AppInfo.changelog.map((entry) {
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(
-              color: entry.isLatest
-                  ? scheme.primary.withValues(alpha: 0.5)
-                  : scheme.outlineVariant.withValues(alpha: 0.3),
+      children: List.generate(rows.length, (index) {
+        final row = rows[index];
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: index == rows.length - 1 ? 0 : AppShapes.groupedGap,
+          ),
+          child: ExpressivePressable(
+            onTap: () => _openUrl(row.url),
+            color: scheme.surfaceContainer,
+            elevated: true,
+            borderRadius: AppShapes.groupedCornerRadius(index, rows.length),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      row.icon,
+                      size: 20,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          row.title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(row.subtitle, style: theme.textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.open_in_new_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
             ),
           ),
-          child: Padding(
+        );
+      }),
+    );
+  }
+
+  Widget _buildChangelogList(ThemeData theme, ColorScheme scheme) {
+    final entries = AppInfo.changelog;
+
+    return Column(
+      children: List.generate(entries.length, (index) {
+        final entry = entries[index];
+        final savingsColor = AppSemanticColors.savings(context);
+        final latestPill = AppSemanticColors.pillPair(context, savingsColor);
+
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: index == entries.length - 1 ? 0 : AppShapes.groupedGap,
+          ),
+          child: Container(
             padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: entry.isLatest
+                  ? scheme.surfaceContainerHigh
+                  : scheme.surfaceContainer,
+              borderRadius: AppShapes.groupedCornerRadius(
+                index,
+                entries.length,
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -561,14 +577,14 @@ class _AboutScreenState extends State<AboutScreen> {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
+                        horizontal: 10,
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
                         color: entry.isLatest
                             ? scheme.primary
                             : scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         entry.version,
@@ -578,6 +594,7 @@ class _AboutScreenState extends State<AboutScreen> {
                           color: entry.isLatest
                               ? scheme.onPrimary
                               : scheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -585,21 +602,19 @@ class _AboutScreenState extends State<AboutScreen> {
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
+                          horizontal: 10,
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: AppSemanticColors.savings(
-                            context,
-                          ).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
+                          color: latestPill.background,
+                          borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           'Latest',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 11,
-                            color: AppSemanticColors.savings(context),
+                            color: latestPill.foreground,
                           ),
                         ),
                       ),
@@ -655,7 +670,7 @@ class _AboutScreenState extends State<AboutScreen> {
             ),
           ),
         );
-      }).toList(),
+      }),
     );
   }
 
@@ -663,47 +678,43 @@ class _AboutScreenState extends State<AboutScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(18),
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(AppShapes.standaloneRowRadius),
       ),
       child: Row(
         children: [
-          Icon(Icons.shield_outlined, color: scheme.primary, size: 24),
+          ExpressivePolygonBadge(
+            icon: Icons.shield_outlined,
+            shape: ExpressivePolygonShape.cookie7,
+            backgroundColor: scheme.secondary,
+            iconColor: scheme.onSecondary,
+            size: 40,
+            iconSize: 20,
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   '100% Offline & Private',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: scheme.onSecondaryContainer,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Your financial data stays exclusively on your device. Built with Flutter, Dart & SQLite.',
-                  style: theme.textTheme.bodySmall,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSecondaryContainer.withValues(alpha: 0.85),
+                  ),
                 ),
               ],
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  final String title;
-
-  const _SectionTitle(this.title);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: Theme.of(
-        context,
-      ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
     );
   }
 }

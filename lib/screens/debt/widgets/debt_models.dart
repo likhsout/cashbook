@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_colors.dart';
+
 enum DebtFilter { all, youOwe, owedToYou, open, overdue, paid }
 
 enum DebtSort { newest, dueSoon, highestRemaining, person }
@@ -47,11 +49,11 @@ class DueExtensionDraft {
 Color debtStatusColor(BuildContext context, String status) {
   switch (status) {
     case 'Paid':
-      return Theme.of(context).colorScheme.primary;
+      return AppSemanticColors.income(context);
     case 'Overdue':
-      return Theme.of(context).colorScheme.error;
+      return AppSemanticColors.expense(context);
     case 'Partially Paid':
-      return Theme.of(context).colorScheme.tertiary;
+      return AppSemanticColors.warning(context);
     default:
       return Theme.of(context).colorScheme.onSurfaceVariant;
   }

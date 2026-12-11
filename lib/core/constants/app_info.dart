@@ -18,11 +18,12 @@ class ChangelogEntry {
 
 class AppInfo {
   static const String appName = 'CashBook';
-  static const String appTagline = 'Fast, offline-first personal finance management';
+  static const String appTagline =
+      'Fast, offline-first personal finance management';
 
   // Dynamic version state initialized from PackageInfo
-  static String _version = '2.1.1';
-  static int _buildNumber = 101;
+  static String _version = '2.2.0';
+  static int _buildNumber = 102;
   static bool _initialized = false;
 
   static String get currentVersion => _version;
@@ -51,17 +52,33 @@ class AppInfo {
   static const String githubRepoName = 'cashbook';
   static const String githubUserUrl = 'https://github.com/likhsout';
   static const String githubRepoUrl = 'https://github.com/likhsout/cashbook';
-  static const String githubReleasesUrl = 'https://github.com/likhsout/cashbook/releases';
-  static const String githubLatestReleaseApi = 'https://api.github.com/repos/likhsout/cashbook/releases/latest';
-  static const String githubIssuesUrl = 'https://github.com/likhsout/cashbook/issues';
+  static const String githubReleasesUrl =
+      'https://github.com/likhsout/cashbook/releases';
+  static const String githubLatestReleaseApi =
+      'https://api.github.com/repos/likhsout/cashbook/releases/latest';
+  static const String githubIssuesUrl =
+      'https://github.com/likhsout/cashbook/issues';
 
   // Changelog History
   static const List<ChangelogEntry> changelog = [
     ChangelogEntry(
+      version: 'v2.2.0',
+      title: 'v2.2.0: Material 3 Expressive Redesign & Outfit Typography',
+      date: 'December 2026',
+      isLatest: true,
+      highlights: [
+        'Adopted Material 3 Expressive surface layering across Home, Transactions, Reports, Debt, Savings, Settings, and sheets, with white cards lifted off a soft tinted background by gentle shadows.',
+        'Applied global static Outfit font family (weights 100–900) with tabular numerals and lifted percentage readouts.',
+        'Added calibrated 6-step tonal surface ladder, Dynamic Color normalization, Elevated Slate Dark & OLED True Black mode, and WCAG AA brightness-aware semantic status pills.',
+        'Introduced Expressive geometric polygon badges, cached watermarks, rounded-cap Donut & capsule Bar charts, BottomSearchBar, and 36dp ExpressiveSheet modals.',
+        'Daily Expense Reminder is now a real phone notification that skips days where you have already logged something.',
+      ],
+    ),
+    ChangelogEntry(
       version: 'v2.1.1',
       title: 'v2.1.1: In-App Updater Fallback & Version Parsing Fix',
       date: 'December 2026',
-      isLatest: true,
+      isLatest: false,
       highlights: [
         'Fixed the in-app updater Atom feed fallback so it reads the exact release tag instead of the release title when GitHub API is rate-limited.',
         'Added case-insensitive (Build N) version parsing so direct APK download links resolve cleanly.',

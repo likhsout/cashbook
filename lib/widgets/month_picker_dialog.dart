@@ -104,7 +104,11 @@ class _MonthPickerDialogState extends State<MonthPickerDialog> {
         children: [
           Row(
             children: [
-              Icon(Icons.calendar_month_rounded, color: colorScheme.primary, size: 24),
+              Icon(
+                Icons.calendar_month_rounded,
+                color: colorScheme.primary,
+                size: 24,
+              ),
               const SizedBox(width: 8),
               const Text(
                 'Select Month',
@@ -118,7 +122,10 @@ class _MonthPickerDialogState extends State<MonthPickerDialog> {
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
-            child: const Text('This Month', style: TextStyle(fontWeight: FontWeight.w600)),
+            child: const Text(
+              'This Month',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -132,7 +139,9 @@ class _MonthPickerDialogState extends State<MonthPickerDialog> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.4,
+                  ),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
@@ -175,62 +184,61 @@ class _MonthPickerDialogState extends State<MonthPickerDialog> {
                 ),
                 itemCount: 12,
                 itemBuilder: (context, index) {
-                final monthNumber = index + 1;
-                final isSelected =
-                    _selectedMonth == monthNumber;
-                final isCurrentCalendarMonth =
-                    now.year == _selectedYear && now.month == monthNumber;
-                final isDisabled = _isMonthDisabled(_selectedYear, monthNumber);
+                  final monthNumber = index + 1;
+                  final isSelected = _selectedMonth == monthNumber;
+                  final isCurrentCalendarMonth =
+                      now.year == _selectedYear && now.month == monthNumber;
+                  final isDisabled = _isMonthDisabled(
+                    _selectedYear,
+                    monthNumber,
+                  );
 
-                Color? backgroundColor;
-                Color textColor;
-                Border? border;
+                  Color? backgroundColor;
+                  Color textColor;
 
-                if (isSelected) {
-                  backgroundColor = colorScheme.primary;
-                  textColor = colorScheme.onPrimary;
-                } else if (isCurrentCalendarMonth) {
-                  backgroundColor = colorScheme.primary.withValues(alpha: 0.12);
-                  textColor = colorScheme.primary;
-                  border = Border.all(color: colorScheme.primary, width: 1.5);
-                } else if (isDisabled) {
-                  backgroundColor = Colors.transparent;
-                  textColor = theme.disabledColor;
-                } else {
-                  backgroundColor = colorScheme.surfaceContainerHighest.withValues(alpha: 0.25);
-                  textColor = theme.textTheme.bodyMedium?.color ?? Colors.black;
-                }
+                  if (isSelected) {
+                    backgroundColor = colorScheme.primary;
+                    textColor = colorScheme.onPrimary;
+                  } else if (isCurrentCalendarMonth) {
+                    backgroundColor = colorScheme.primaryContainer;
+                    textColor = colorScheme.onPrimaryContainer;
+                  } else if (isDisabled) {
+                    backgroundColor = Colors.transparent;
+                    textColor = theme.disabledColor;
+                  } else {
+                    backgroundColor = colorScheme.surfaceContainerHighest;
+                    textColor = colorScheme.onSurface;
+                  }
 
-                return InkWell(
-                  onTap: isDisabled ? null : () => _onMonthTap(monthNumber),
-                  borderRadius: BorderRadius.circular(12),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    decoration: BoxDecoration(
-                      color: backgroundColor,
-                      borderRadius: BorderRadius.circular(12),
-                      border: border,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      _months[index],
-                      style: TextStyle(
-                        fontWeight: isSelected || isCurrentCalendarMonth
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                        color: textColor,
-                        fontSize: 14,
+                  return InkWell(
+                    onTap: isDisabled ? null : () => _onMonthTap(monthNumber),
+                    borderRadius: BorderRadius.circular(14),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      decoration: BoxDecoration(
+                        color: backgroundColor,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        _months[index],
+                        style: TextStyle(
+                          fontWeight: isSelected || isCurrentCalendarMonth
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: textColor,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
-            ),
-          ],
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-    actions: [
+      actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),

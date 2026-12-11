@@ -238,9 +238,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                   'Standard Backup (JSON)',
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: const Text(
-                  'Readable JSON file containing all data',
-                ),
+                subtitle: const Text('Readable JSON file containing all data'),
                 trailing: const Icon(Icons.chevron_right_rounded),
               ),
               ListTile(
@@ -313,7 +311,10 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     const SizedBox(height: 14),
                     TextField(
                       controller: passwordController,
@@ -357,13 +358,18 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                     final pass = passwordController.text.trim();
                     if (pass.isEmpty) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Password cannot be empty.')),
+                        const SnackBar(
+                          content: Text('Password cannot be empty.'),
+                        ),
                       );
                       return;
                     }
-                    if (confirmPassword && pass != confirmController.text.trim()) {
+                    if (confirmPassword &&
+                        pass != confirmController.text.trim()) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Passwords do not match.')),
+                        const SnackBar(
+                          content: Text('Passwords do not match.'),
+                        ),
                       );
                       return;
                     }
@@ -407,10 +413,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
       final transactionProvider = context.read<TransactionProvider>();
       final categoryProvider = context.read<CategoryProvider>();
 
-      const typeGroup = XTypeGroup(
-        label: 'CSV files',
-        extensions: ['csv'],
-      );
+      const typeGroup = XTypeGroup(label: 'CSV files', extensions: ['csv']);
       final file = await openFile(acceptedTypeGroups: [typeGroup]);
       if (file == null || !mounted) return;
 
@@ -439,8 +442,9 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
 
       setState(() => _busy = true);
 
-      final validRows =
-          preview.rows.where((r) => r.isValid && !r.isDuplicate).toList();
+      final validRows = preview.rows
+          .where((r) => r.isValid && !r.isDuplicate)
+          .toList();
       final count = await _csvService.executeImport(validRows);
 
       await Future.wait([
@@ -451,9 +455,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Successfully imported $count transactions!'),
-        ),
+        SnackBar(content: Text('Successfully imported $count transactions!')),
       );
     } catch (error) {
       if (!mounted) return;
@@ -481,10 +483,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'CSV Import Preview',
-                  style: theme.textTheme.titleLarge,
-                ),
+                Text('CSV Import Preview', style: theme.textTheme.titleLarge),
                 const SizedBox(height: 4),
                 Text(
                   'Found ${preview.totalRows} records in CSV statement.',
@@ -550,7 +549,9 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                 Container(
                   constraints: const BoxConstraints(maxHeight: 180),
                   decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                    color: scheme.surfaceContainerHighest.withValues(
+                      alpha: 0.35,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: ListView.separated(
@@ -562,7 +563,9 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                       return ListTile(
                         dense: true,
                         title: Text(
-                          row.category.isNotEmpty ? row.category : 'No Category',
+                          row.category.isNotEmpty
+                              ? row.category
+                              : 'No Category',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(
@@ -1068,7 +1071,9 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Theme.of(dialogContext).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  color: Theme.of(
+                    dialogContext,
+                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(
@@ -1076,7 +1081,10 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                   children: [
                     const Text(
                       'How to get your Web Client ID:',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     const Text(
@@ -1102,7 +1110,9 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
               final text = controller.text.trim();
               if (text.isEmpty) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(content: Text('Please enter a valid Client ID.')),
+                  const SnackBar(
+                    content: Text('Please enter a valid Client ID.'),
+                  ),
                 );
                 return;
               }
@@ -1127,7 +1137,9 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
 
     setState(() => _busy = true);
     try {
-      final success = await cloudSync.connectGoogleAccount(customServerClientId: clientId);
+      final success = await cloudSync.connectGoogleAccount(
+        customServerClientId: clientId,
+      );
       if (!mounted) return;
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1138,8 +1150,12 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
           ),
         );
       } else if (cloudSync.errorMessage != null) {
-        if (cloudSync.errorMessage!.contains('OAuth Web Client ID is required')) {
-          final newId = await _promptGoogleClientIdDialog(initialValue: clientId);
+        if (cloudSync.errorMessage!.contains(
+          'OAuth Web Client ID is required',
+        )) {
+          final newId = await _promptGoogleClientIdDialog(
+            initialValue: clientId,
+          );
           if (newId != null && newId.isNotEmpty && mounted) {
             await cloudSync.connectGoogleAccount(customServerClientId: newId);
           }
@@ -1157,26 +1173,28 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
 
   Future<void> _disconnectGoogle() async {
     if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Disconnect Google Account?'),
-        content: const Text(
-          'Automatic cloud backups to Google Drive will be paused. '
-          'Your existing cloud and local data will remain safe.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+    final confirmed =
+        await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Disconnect Google Account?'),
+            content: const Text(
+              'Automatic cloud backups to Google Drive will be paused. '
+              'Your existing cloud and local data will remain safe.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Disconnect'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Disconnect'),
-          ),
-        ],
-      ),
-    ) ?? false;
+        ) ??
+        false;
 
     if (!mounted || !confirmed) return;
     final cloudSync = context.read<CloudSyncProvider>();
@@ -1238,83 +1256,118 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        final dateStr = DateFormat('dd MMM yyyy, hh:mm a').format(metadata!.modifiedTime);
-        final sizeKb = (metadata.sizeBytes / 1024).toStringAsFixed(1);
-        final count = metadata.transactionCount ?? 0;
+    final confirmed =
+        await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) {
+            final dateStr = DateFormat(
+              'dd MMM yyyy, hh:mm a',
+            ).format(metadata!.modifiedTime);
+            final sizeKb = (metadata.sizeBytes / 1024).toStringAsFixed(1);
+            final count = metadata.transactionCount ?? 0;
 
-        return AlertDialog(
-          title: const Text('Restore from Google Drive?'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Found the following cloud backup in your private Google Drive:',
-                  style: TextStyle(fontSize: 13),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(dialogContext).colorScheme.primaryContainer.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: Theme.of(dialogContext).colorScheme.primary.withValues(alpha: 0.2),
+            return AlertDialog(
+              title: const Text('Restore from Google Drive?'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Found the following cloud backup in your private Google Drive:',
+                      style: TextStyle(fontSize: 13),
                     ),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          dialogContext,
+                        ).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Theme.of(
+                            dialogContext,
+                          ).colorScheme.primary.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Column(
                         children: [
-                          const Text('Last Backup:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                          Text(dateStr, style: const TextStyle(fontSize: 12)),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Last Backup:',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Text(
+                                dateStr,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Transactions:',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Text(
+                                '$count entries',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Backup Size:',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Text(
+                                '$sizeKb KB',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Transactions:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                          Text('$count entries', style: const TextStyle(fontSize: 12)),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Backup Size:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                          Text('$sizeKb KB', style: const TextStyle(fontSize: 12)),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Restoring will replace your current local transactions, categories, budgets, savings, and debt with this cloud backup.',
+                      style: TextStyle(fontSize: 12.5, color: Colors.redAccent),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Restoring will replace your current local transactions, categories, budgets, savings, and debt with this cloud backup.',
-                  style: TextStyle(fontSize: 12.5, color: Colors.redAccent),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Restore Cloud Data'),
                 ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Restore Cloud Data'),
-            ),
-          ],
-        );
-      },
-    ) ?? false;
+            );
+          },
+        ) ??
+        false;
 
     if (!mounted || !confirmed) return;
 
@@ -1347,11 +1400,16 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
         if (!mounted) return;
         messenger.showSnackBar(
           const SnackBar(
-            content: Text('Cloud backup restored successfully from Google Drive!'),
+            content: Text(
+              'Cloud backup restored successfully from Google Drive!',
+            ),
           ),
         );
       } else {
-        _showError('Cloud Restore Failed', cloudSync.errorMessage ?? 'Restore failed');
+        _showError(
+          'Cloud Restore Failed',
+          cloudSync.errorMessage ?? 'Restore failed',
+        );
       }
     } catch (e) {
       if (!mounted) return;
@@ -1675,8 +1733,8 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                           (displayName?.isNotEmpty == true
                                   ? displayName![0]
                                   : email?.isNotEmpty == true
-                                      ? email![0]
-                                      : 'G')
+                                  ? email![0]
+                                  : 'G')
                               .toUpperCase(),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         )
@@ -1697,10 +1755,7 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        email ?? '',
-                        style: theme.textTheme.bodySmall,
-                      ),
+                      Text(email ?? '', style: theme.textTheme.bodySmall),
                     ],
                   ),
                 ),
@@ -1754,10 +1809,10 @@ class _DataManagementScreenState extends State<DataManagementScreen> {
                         lastSync != null
                             ? DateFormat('dd MMM, hh:mm a').format(lastSync)
                             : (meta?.modifiedTime != null
-                                ? DateFormat(
-                                    'dd MMM, hh:mm a',
-                                  ).format(meta!.modifiedTime)
-                                : 'Not synced yet'),
+                                  ? DateFormat(
+                                      'dd MMM, hh:mm a',
+                                    ).format(meta!.modifiedTime)
+                                  : 'Not synced yet'),
                         style: theme.textTheme.bodySmall,
                       ),
                     ],

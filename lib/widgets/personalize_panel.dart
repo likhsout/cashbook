@@ -3,82 +3,20 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_motion.dart';
+import '../core/theme/app_shapes.dart';
 import '../providers/settings_provider.dart';
+import 'expressive_pressable.dart';
+import 'expressive_sheet.dart';
 
 Future<void> showPersonalizeSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showExpressiveModalSheet<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) {
-      final theme = Theme.of(sheetContext);
-      final isDark = theme.brightness == Brightness.dark;
-      final maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.85;
-
-      return SafeArea(
-        top: false,
-        child: Container(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF151B19) : const Color(0xFFF6F7FA),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.white.withValues(alpha: 0.9),
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 14, 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Personalize App',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'Choose your vibe, colors & backgrounds',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close',
-                      onPressed: () => Navigator.pop(sheetContext),
-                      style: IconButton.styleFrom(
-                        backgroundColor: isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.white,
-                      ),
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                    ),
-                  ],
-                ),
-              ),
-              const Flexible(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(20, 10, 20, 24),
-                  child: PersonalizePanel(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
+    builder: (_) => const ExpressiveSheet(
+      title: 'Personalize App',
+      subtitle: 'Choose your vibe, colors & backgrounds',
+      body: PersonalizePanel(),
+    ),
   );
 }
 
@@ -91,6 +29,9 @@ class PersonalizePanel extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final showOledToggle =
+        settings.themeMode == ThemeMode.dark ||
+        (settings.themeMode == ThemeMode.system && isDark);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,16 +77,70 @@ class PersonalizePanel extends StatelessWidget {
             ),
           ],
         ),
+        if (showOledToggle) ...[
+          const SizedBox(height: 10),
+          Material(
+            color: scheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(AppShapes.standaloneRowRadius),
+            clipBehavior: Clip.antiAlias,
+            child: SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 4,
+              ),
+              secondary: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.contrast_rounded,
+                  size: 20,
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+              title: const Text(
+                'OLED True Black',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: const Text(
+                'Pure black backdrop in Dark Mode for OLED displays',
+              ),
+              value: settings.oledDark,
+              onChanged: (value) {
+                HapticFeedback.selectionClick();
+                settings.setOledDark(value);
+              },
+            ),
+          ),
+        ],
         const SizedBox(height: 22),
         _SectionTitle('Theme Color', color: scheme.primary),
         const SizedBox(height: 10),
-        Card(
+        Material(
+          color: scheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(AppShapes.standaloneRowRadius),
+          clipBehavior: Clip.antiAlias,
           child: SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
+              horizontal: 14,
               vertical: 4,
             ),
-            secondary: const Icon(Icons.wallpaper_rounded),
+            secondary: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.wallpaper_rounded,
+                size: 20,
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
             title: const Text(
               'Dynamic Color',
               style: TextStyle(fontWeight: FontWeight.w700),
@@ -165,27 +160,37 @@ class PersonalizePanel extends StatelessWidget {
         const SizedBox(height: 10),
         AnimatedOpacity(
           opacity: settings.dynamicColorEnabled ? 0.55 : 1,
-          duration: const Duration(milliseconds: 180),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 12,
-                  alignment: WrapAlignment.center,
-                  children: MaterialPalette.values.map((item) {
-                    return _ColorSwatchCircle(
-                      label: item.label,
-                      color: item.seed,
-                      selected: settings.materialPalette == item,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        settings.setMaterialPalette(item);
-                      },
-                    );
-                  }).toList(),
-                ),
+          duration: AppMotion.quick,
+          curve: AppMotion.standardCurve,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(
+                AppShapes.standaloneRowRadius,
+              ),
+            ),
+            child: Center(
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 12,
+                alignment: WrapAlignment.center,
+                children: kCuratedPalettes.map((item) {
+                  final swatchColor = item.primaryFor(theme.brightness);
+                  final isSelected =
+                      !settings.dynamicColorEnabled &&
+                      settings.materialPalette == item;
+                  return _ColorSwatchCircle(
+                    label: item.label,
+                    color: swatchColor,
+                    selected: isSelected,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      settings.setMaterialPalette(item);
+                    },
+                  );
+                }).toList(),
               ),
             ),
           ),
@@ -208,83 +213,68 @@ class PersonalizePanel extends StatelessWidget {
                 button: true,
                 selected: selected,
                 label: item.label,
-                child: InkWell(
+                child: ExpressivePressable(
                   onTap: () {
                     HapticFeedback.selectionClick();
                     settings.setAppBackdrop(item);
                   },
+                  color: selected
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(20),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
+                  child: SizedBox(
                     width: 104,
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E2523) : Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: selected
-                            ? scheme.primary
-                            : (isDark
-                                  ? Colors.white.withValues(alpha: 0.08)
-                                  : Colors.black.withValues(alpha: 0.06)),
-                        width: selected ? 2 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: colors,
+                    child: Padding(
+                      padding: const EdgeInsets.all(7),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: colors,
+                                ),
                               ),
-                              border: item == AppBackdrop.plain
-                                  ? Border.all(
-                                      color: isDark
-                                          ? Colors.white.withValues(alpha: 0.12)
-                                          : Colors.black.withValues(
-                                              alpha: 0.08,
-                                            ),
+                              child: selected
+                                  ? Center(
+                                      child: Container(
+                                        width: 26,
+                                        height: 26,
+                                        decoration: BoxDecoration(
+                                          color: scheme.primary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          Icons.check_rounded,
+                                          color: scheme.onPrimary,
+                                          size: 16,
+                                        ),
+                                      ),
                                     )
                                   : null,
                             ),
-                            child: selected
-                                ? Center(
-                                    child: Container(
-                                      width: 26,
-                                      height: 26,
-                                      decoration: BoxDecoration(
-                                        color: scheme.primary,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(
-                                        Icons.check_rounded,
-                                        color: Colors.white,
-                                        size: 16,
-                                      ),
-                                    ),
-                                  )
-                                : null,
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          item.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: selected
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            color: selected ? scheme.primary : scheme.onSurface,
+                          const SizedBox(height: 6),
+                          Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: selected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: selected
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurface,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -307,9 +297,10 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(
         color: color,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.9,
       ),
     );
   }
@@ -331,20 +322,17 @@ class _ModePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = selected
-        ? scheme.primary
-        : (isDark ? const Color(0xFF1F2624) : Colors.white);
+    final bg = selected ? scheme.primary : scheme.surfaceContainer;
     final fg = selected ? scheme.onPrimary : scheme.onSurface;
 
-    return Material(
+    return ExpressivePressable(
+      onTap: onTap,
       color: bg,
-      shape: const StadiumBorder(),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          height: 48,
+      borderRadius: BorderRadius.circular(999),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -386,6 +374,11 @@ class _ColorSwatchCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final checkColor =
+        ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+        ? Colors.white
+        : Colors.black;
+
     return Tooltip(
       message: label,
       child: Semantics(
@@ -394,30 +387,19 @@ class _ColorSwatchCircle extends StatelessWidget {
         label: label,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(999),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 48,
-            height: 48,
-            padding: const EdgeInsets.all(3),
+            duration: AppMotion.quick,
+            curve: AppMotion.standardCurve,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: selected ? Border.all(color: color, width: 2.2) : null,
+              color: color,
+              borderRadius: BorderRadius.circular(selected ? 14 : 23),
             ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: color,
-                shape: selected ? BoxShape.rectangle : BoxShape.circle,
-                borderRadius: selected ? BorderRadius.circular(11) : null,
-              ),
-              child: selected
-                  ? const Icon(
-                      Icons.check_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    )
-                  : null,
-            ),
+            child: selected
+                ? Icon(Icons.check_rounded, color: checkColor, size: 20)
+                : null,
           ),
         ),
       ),

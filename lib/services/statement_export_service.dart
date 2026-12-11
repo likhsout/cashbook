@@ -8,8 +8,13 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_shapes.dart';
 import '../models/transaction_model.dart';
 import '../utils/money_formatter.dart';
+import '../widgets/expressive_polygon.dart';
+import '../widgets/expressive_pressable.dart';
+import '../widgets/expressive_sheet.dart';
 
 class StatementExportService {
   StatementExportService._();
@@ -28,131 +33,129 @@ class StatementExportService {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    showModalBottomSheet<void>(
+    final expenseColor = AppSemanticColors.expense(context);
+    final expensePill = AppSemanticColors.pillPair(context, expenseColor);
+    final incomeColor = AppSemanticColors.income(context);
+    final incomePill = AppSemanticColors.pillPair(context, incomeColor);
+
+    showExpressiveModalSheet<void>(
       context: context,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
+      builder: (sheetCtx) => ExpressiveSheet(
+        title: 'Export Statement',
+        subtitle: 'Book: $bookTitle (${transactions.length} items)',
+        leading: ExpressivePolygonBadge(
+          icon: Icons.file_download_outlined,
+          shape: ExpressivePolygonShape.cookie7,
+          backgroundColor: scheme.primaryContainer,
+          iconColor: scheme.onPrimaryContainer,
+          size: 40,
+          iconSize: 20,
+        ),
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExpressivePressable(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: AppShapes.groupedCornerRadius(0, 2),
+              onTap: () async {
+                Navigator.pop(sheetCtx);
+                await exportPdfStatement(
+                  bookTitle: bookTitle,
+                  transactions: transactions,
+                  totalIncome: totalIncome,
+                  totalExpense: totalExpense,
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: expensePill.background,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.picture_as_pdf_rounded,
+                        color: expensePill.foreground,
+                        size: 20,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.file_download_outlined,
-                      color: scheme.primary,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Export Statement',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'PDF Statement',
+                            style: TextStyle(fontWeight: FontWeight.w700),
                           ),
-                        ),
-                        Text(
-                          'Book: $bookTitle (${transactions.length} items)',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
+                          SizedBox(height: 2),
+                          Text('Clean printable summary with tables'),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    const Icon(Icons.chevron_right_rounded),
+                  ],
+                ),
               ),
-              const SizedBox(height: 20),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
+            ),
+            const SizedBox(height: AppShapes.groupedGap),
+            ExpressivePressable(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: AppShapes.groupedCornerRadius(1, 2),
+              onTap: () async {
+                Navigator.pop(sheetCtx);
+                await exportCsvStatement(
+                  bookTitle: bookTitle,
+                  transactions: transactions,
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: scheme.outlineVariant.withValues(alpha: 0.5),
-                  ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: incomePill.background,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.table_chart_rounded,
+                        color: incomePill.foreground,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Excel / CSV Spreadsheet',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          SizedBox(height: 2),
+                          Text('Structured raw data for Excel / Sheets'),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded),
+                  ],
                 ),
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.picture_as_pdf_rounded,
-                    color: Colors.redAccent,
-                  ),
-                ),
-                title: const Text(
-                  'PDF Statement',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text('Clean printable summary with tables'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () async {
-                  Navigator.pop(sheetCtx);
-                  await exportPdfStatement(
-                    bookTitle: bookTitle,
-                    transactions: transactions,
-                    totalIncome: totalIncome,
-                    totalExpense: totalExpense,
-                  );
-                },
               ),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: scheme.outlineVariant.withValues(alpha: 0.5),
-                  ),
-                ),
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.table_chart_rounded,
-                    color: Colors.green,
-                  ),
-                ),
-                title: const Text(
-                  'Excel / CSV Spreadsheet',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text('Structured raw data for Excel / Sheets'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () async {
-                  Navigator.pop(sheetCtx);
-                  await exportCsvStatement(
-                    bookTitle: bookTitle,
-                    transactions: transactions,
-                  );
-                },
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -167,8 +170,9 @@ class StatementExportService {
   }) async {
     final pdf = pw.Document();
     final netBalance = totalIncome - totalExpense;
-    final currencyText =
-        MoneyFormatter.currencySymbol == '৳' ? 'Tk ' : MoneyFormatter.currencySymbol;
+    final currencyText = MoneyFormatter.currencySymbol == '৳'
+        ? 'Tk '
+        : MoneyFormatter.currencySymbol;
 
     final sortedList = [...transactions]
       ..sort((a, b) => b.date.compareTo(a.date));
@@ -257,10 +261,12 @@ class StatementExportService {
                 title: 'Net Balance',
                 amount: '$currencyText${MoneyFormatter.amount(netBalance)}',
                 bgColor: netBalance >= 0 ? PdfColors.blue50 : PdfColors.amber50,
-                borderColor:
-                    netBalance >= 0 ? PdfColors.blue300 : PdfColors.amber300,
-                textColor:
-                    netBalance >= 0 ? PdfColors.blue800 : PdfColors.amber900,
+                borderColor: netBalance >= 0
+                    ? PdfColors.blue300
+                    : PdfColors.amber300,
+                textColor: netBalance >= 0
+                    ? PdfColors.blue800
+                    : PdfColors.amber900,
               ),
             ],
           ),

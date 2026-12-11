@@ -2,20 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../core/theme/app_shapes.dart';
 import '../providers/transaction_provider.dart';
 import '../utils/money_formatter.dart';
+import 'expressive_polygon.dart';
+import 'expressive_pressable.dart';
+import 'expressive_sheet.dart';
 
 class BookPickerSheet extends StatefulWidget {
   const BookPickerSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
+    return showExpressiveModalSheet<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
       builder: (_) => const BookPickerSheet(),
     );
   }
@@ -30,8 +29,18 @@ class _BookPickerSheetState extends State<BookPickerSheet>
   late int _selectedYear;
 
   final List<String> _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   @override
@@ -59,20 +68,15 @@ class _BookPickerSheetState extends State<BookPickerSheet>
     final createdName = await showDialog<String>(
       context: dialogContext,
       builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Theme.of(dialogCtx).colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.auto_stories_rounded,
-                color: Theme.of(dialogCtx).colorScheme.primary,
-                size: 20,
-              ),
+            ExpressivePolygonBadge(
+              icon: Icons.auto_stories_rounded,
+              shape: ExpressivePolygonShape.cookie7,
+              backgroundColor: Theme.of(dialogCtx).colorScheme.primaryContainer,
+              iconColor: Theme.of(dialogCtx).colorScheme.onPrimaryContainer,
+              size: 40,
+              iconSize: 19,
             ),
             const SizedBox(width: 12),
             const Text('New Custom Book', style: TextStyle(fontSize: 18)),
@@ -93,12 +97,9 @@ class _BookPickerSheetState extends State<BookPickerSheet>
                 controller: controller,
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Book Name',
                   hintText: 'e.g. Trip to Cox\'s Bazar',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
@@ -141,97 +142,62 @@ class _BookPickerSheetState extends State<BookPickerSheet>
     final scheme = theme.colorScheme;
     final provider = context.watch<TransactionProvider>();
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Title Row
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.auto_stories_rounded,
-                    color: scheme.primary,
-                    size: 20,
-                  ),
+    return ExpressiveSheet(
+      title: 'Select Active Book',
+      subtitle: 'Switch between monthly books and custom books',
+      leading: ExpressivePolygonBadge(
+        icon: Icons.auto_stories_rounded,
+        shape: ExpressivePolygonShape.cookie7,
+        backgroundColor: scheme.primaryContainer,
+        iconColor: scheme.onPrimaryContainer,
+        size: 40,
+        iconSize: 20,
+      ),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: TabBar(
+              controller: _tabController,
+              dividerColor: Colors.transparent,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                color: scheme.primary,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              labelColor: scheme.onPrimary,
+              unselectedLabelColor: scheme.onSurfaceVariant,
+              labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+              tabs: const [
+                Tab(
+                  icon: Icon(Icons.calendar_month_rounded, size: 18),
+                  text: 'Monthly Books',
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Select Active Book',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        'Switch between monthly books and custom books',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
+                Tab(
+                  icon: Icon(Icons.bookmark_added_rounded, size: 18),
+                  text: 'Custom Books',
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-
-            // Tab Bar
-            Container(
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: TabBar(
-                controller: _tabController,
-                dividerColor: Colors.transparent,
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicator: BoxDecoration(
-                  color: scheme.primary,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                labelColor: scheme.onPrimary,
-                unselectedLabelColor: scheme.onSurfaceVariant,
-                labelStyle: const TextStyle(fontWeight: FontWeight.w700),
-                tabs: const [
-                  Tab(
-                    icon: Icon(Icons.calendar_month_rounded, size: 18),
-                    text: 'Monthly Books',
-                  ),
-                  Tab(
-                    icon: Icon(Icons.bookmark_added_rounded, size: 18),
-                    text: 'Custom Books',
-                  ),
-                ],
-              ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 310,
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildMonthlyTab(context, provider),
+                _buildCustomBooksTab(context, provider),
+              ],
             ),
-            const SizedBox(height: 16),
-
-            // Tab Views
-            SizedBox(
-              height: 310,
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  // Tab 1: Monthly Books
-                  _buildMonthlyTab(context, provider),
-
-                  // Tab 2: Custom Books
-                  _buildCustomBooksTab(context, provider),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -241,7 +207,8 @@ class _BookPickerSheetState extends State<BookPickerSheet>
     final scheme = theme.colorScheme;
     final now = DateTime.now();
 
-    final isSelectedMonthInView = !provider.isCustomBookSelected &&
+    final isSelectedMonthInView =
+        !provider.isCustomBookSelected &&
         provider.selectedMonth.year == _selectedYear;
 
     return Column(
@@ -288,7 +255,8 @@ class _BookPickerSheetState extends State<BookPickerSheet>
             itemBuilder: (context, index) {
               final month = index + 1;
               final isCurrent = now.year == _selectedYear && now.month == month;
-              final isSelected = isSelectedMonthInView &&
+              final isSelected =
+                  isSelectedMonthInView &&
                   provider.selectedMonth.month == month;
 
               final monthDate = DateTime(_selectedYear, month);
@@ -297,30 +265,18 @@ class _BookPickerSheetState extends State<BookPickerSheet>
                   .where((t) => t.customBook == null)
                   .length;
 
-              return InkWell(
+              return ExpressivePressable(
                 onTap: () {
-                  HapticFeedback.selectionClick();
                   provider.setSelectedMonth(monthDate);
                   Navigator.pop(context);
                 },
+                color: isSelected
+                    ? scheme.primary
+                    : isCurrent
+                    ? scheme.primaryContainer
+                    : scheme.surfaceContainerLowest,
                 borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? scheme.primary
-                        : isCurrent
-                            ? scheme.primaryContainer.withValues(alpha: 0.5)
-                            : scheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isSelected
-                          ? scheme.primary
-                          : isCurrent
-                              ? scheme.primary.withValues(alpha: 0.4)
-                              : Colors.transparent,
-                    ),
-                  ),
-                  alignment: Alignment.center,
+                child: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -330,8 +286,8 @@ class _BookPickerSheetState extends State<BookPickerSheet>
                           color: isSelected
                               ? scheme.onPrimary
                               : isCurrent
-                                  ? scheme.primary
-                                  : scheme.onSurface,
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurface,
                           fontWeight: isSelected || isCurrent
                               ? FontWeight.w800
                               : FontWeight.w600,
@@ -342,23 +298,26 @@ class _BookPickerSheetState extends State<BookPickerSheet>
                         const SizedBox(height: 2),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
+                            horizontal: 6,
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? Colors.white.withValues(alpha: 0.25)
-                                : scheme.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8),
+                                ? scheme.onPrimary.withValues(alpha: 0.20)
+                                : scheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             '$txCount',
                             style: TextStyle(
-                              fontSize: 9,
+                              fontSize: 9.5,
                               fontWeight: FontWeight.w800,
                               color: isSelected
-                                  ? Colors.white
-                                  : scheme.primary,
+                                  ? scheme.onPrimary
+                                  : scheme.onPrimaryContainer,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ),
@@ -420,8 +379,9 @@ class _BookPickerSheetState extends State<BookPickerSheet>
                       );
 
                       if (confirm == true && context.mounted) {
-                        final deleted = await provider
-                            .deleteMonthTransactions(activeMonth);
+                        final deleted = await provider.deleteMonthTransactions(
+                          activeMonth,
+                        );
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -459,7 +419,10 @@ class _BookPickerSheetState extends State<BookPickerSheet>
     );
   }
 
-  Widget _buildCustomBooksTab(BuildContext context, TransactionProvider provider) {
+  Widget _buildCustomBooksTab(
+    BuildContext context,
+    TransactionProvider provider,
+  ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final customBooks = provider.customBooks;
@@ -475,10 +438,9 @@ class _BookPickerSheetState extends State<BookPickerSheet>
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
           style: FilledButton.styleFrom(
-            minimumSize: const Size(double.infinity, 44),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
+            backgroundColor: scheme.surfaceContainerLowest,
+            foregroundColor: scheme.onSurface,
+            minimumSize: const Size(double.infinity, 46),
           ),
         ),
         const SizedBox(height: 12),
@@ -490,12 +452,15 @@ class _BookPickerSheetState extends State<BookPickerSheet>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        Icons.folder_open_rounded,
-                        size: 48,
-                        color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                      ExpressivePolygonBadge(
+                        icon: Icons.folder_open_rounded,
+                        shape: ExpressivePolygonShape.clover4,
+                        backgroundColor: scheme.secondaryContainer,
+                        iconColor: scheme.onSecondaryContainer,
+                        size: 52,
+                        iconSize: 24,
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Text(
                         'No custom books yet',
                         style: theme.textTheme.titleSmall?.copyWith(
@@ -513,11 +478,12 @@ class _BookPickerSheetState extends State<BookPickerSheet>
                 )
               : ListView.separated(
                   itemCount: customBooks.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: 8),
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppShapes.groupedGap),
                   itemBuilder: (context, index) {
                     final bookName = customBooks[index];
-                    final isSelected = provider.isCustomBookSelected &&
+                    final isSelected =
+                        provider.isCustomBookSelected &&
                         provider.selectedCustomBook == bookName;
 
                     final bookTransactions = provider.transactions
@@ -531,61 +497,85 @@ class _BookPickerSheetState extends State<BookPickerSheet>
                         .fold(0, (sum, t) => sum + t.amount);
                     final bookNet = bookIncome - bookExpense;
 
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? scheme.primaryContainer.withValues(alpha: 0.5)
-                            : scheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isSelected ? scheme.primary : Colors.transparent,
-                          width: 1.5,
-                        ),
+                    return ExpressivePressable(
+                      onTap: () {
+                        provider.selectCustomBook(bookName);
+                        Navigator.pop(context);
+                      },
+                      color: isSelected
+                          ? scheme.primaryContainer
+                          : scheme.surfaceContainerLowest,
+                      borderRadius: AppShapes.groupedCornerRadius(
+                        index,
+                        customBooks.length,
                       ),
-                      child: ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
                         ),
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          provider.selectCustomBook(bookName);
-                          Navigator.pop(context);
-                        },
-                        leading: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? scheme.primary
-                                : scheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            Icons.folder_special_rounded,
-                            size: 18,
-                            color: isSelected ? scheme.onPrimary : scheme.primary,
-                          ),
-                        ),
-                        title: Text(
-                          bookName,
-                          style: TextStyle(
-                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${bookTransactions.length} records • Net: ${MoneyFormatter.currency(bookNet)}',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
+                        child: Row(
                           children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? scheme.primary
+                                    : scheme.primaryContainer,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.folder_special_rounded,
+                                size: 19,
+                                color: isSelected
+                                    ? scheme.onPrimary
+                                    : scheme.onPrimaryContainer,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    bookName,
+                                    style: TextStyle(
+                                      fontWeight: isSelected
+                                          ? FontWeight.w800
+                                          : FontWeight.w700,
+                                      color: isSelected
+                                          ? scheme.onPrimaryContainer
+                                          : scheme.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${bookTransactions.length} records • Net: ${MoneyFormatter.currency(bookNet)}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: isSelected
+                                          ? scheme.onPrimaryContainer
+                                                .withValues(alpha: 0.85)
+                                          : scheme.onSurfaceVariant,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                             if (isSelected)
                               Icon(
                                 Icons.check_circle_rounded,
-                                color: scheme.primary,
+                                color: scheme.onPrimaryContainer,
                                 size: 20,
                               ),
                             IconButton(
-                              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                              ),
                               tooltip: 'Delete Book & Data',
                               onPressed: () async {
                                 final confirm = await showDialog<bool>(
@@ -597,7 +587,8 @@ class _BookPickerSheetState extends State<BookPickerSheet>
                                     ),
                                     actions: [
                                       TextButton(
-                                        onPressed: () => Navigator.pop(ctx, false),
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, false),
                                         child: const Text('Cancel'),
                                       ),
                                       FilledButton(
@@ -605,14 +596,17 @@ class _BookPickerSheetState extends State<BookPickerSheet>
                                           backgroundColor: scheme.error,
                                           foregroundColor: scheme.onError,
                                         ),
-                                        onPressed: () => Navigator.pop(ctx, true),
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, true),
                                         child: const Text('Delete Book & Data'),
                                       ),
                                     ],
                                   ),
                                 );
                                 if (confirm == true && context.mounted) {
-                                  await provider.deleteCustomBookTransactions(bookName);
+                                  await provider.deleteCustomBookTransactions(
+                                    bookName,
+                                  );
                                 }
                               },
                             ),

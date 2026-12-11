@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_shapes.dart';
 import '../../../models/debt_model.dart';
 import '../../../models/debt_payment_model.dart';
 import '../../../utils/amount_expression.dart';
 import '../../../utils/money_formatter.dart';
+import '../../../widgets/expressive_pressable.dart';
+import '../../../widgets/expressive_sheet.dart';
 import '../../../widgets/smart_amount_field.dart';
 import 'debt_models.dart';
 
@@ -98,229 +101,235 @@ class _DebtPaymentSheetState extends State<DebtPaymentSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: EdgeInsets.fromLTRB(
-          20,
-          4,
-          20,
-          MediaQuery.viewInsetsOf(context).bottom + 22,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.payment != null
-                  ? 'Edit Debt Payment'
-                  : (widget.debt.isYouOwe
-                        ? 'Record Repayment'
-                        : 'Record Collection'),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              '${widget.debt.person} • Remaining ${MoneyFormatter.currency(widget.remaining)}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 14),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: double.infinity,
-              height: 46,
-              decoration: BoxDecoration(
-                color: _useFullRemaining
-                    ? Theme.of(context).colorScheme.primary
-                    : Theme.of(context).colorScheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: _useFullRemaining
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(
-                          context,
-                        ).colorScheme.outlineVariant.withValues(alpha: 0.7),
+    final scheme = Theme.of(context).colorScheme;
+
+    return ExpressiveSheet(
+      title: widget.payment != null
+          ? 'Edit Debt Payment'
+          : (widget.debt.isYouOwe ? 'Record Repayment' : 'Record Collection'),
+      subtitle:
+          '${widget.debt.person} • Remaining ${MoneyFormatter.currency(widget.remaining)}',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExpressivePressable(
+            color: _useFullRemaining
+                ? scheme.primary
+                : scheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(999),
+            onTap: () {
+              setState(() {
+                _useFullRemaining = true;
+                _amount.text = widget.remaining.toString();
+                _amount.selection = TextSelection.collapsed(
+                  offset: _amount.text.length,
+                );
+              });
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 46),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () {
-                    setState(() {
-                      _useFullRemaining = true;
-                      _amount.text = widget.remaining.toString();
-                      _amount.selection = TextSelection.collapsed(
-                        offset: _amount.text.length,
-                      );
-                    });
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          _useFullRemaining
-                              ? Icons.check_circle_rounded
-                              : Icons.done_all_rounded,
-                          size: 18,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      _useFullRemaining
+                          ? Icons.check_circle_rounded
+                          : Icons.done_all_rounded,
+                      size: 18,
+                      color: _useFullRemaining
+                          ? scheme.onPrimary
+                          : scheme.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        _useFullRemaining
+                            ? 'Full remaining selected • ${MoneyFormatter.currency(widget.remaining)}'
+                            : 'Use full remaining ${MoneyFormatter.currency(widget.remaining)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
                           color: _useFullRemaining
-                              ? Theme.of(context).colorScheme.onPrimary
-                              : Theme.of(
-                                  context,
-                                ).colorScheme.onSecondaryContainer,
+                              ? scheme.onPrimary
+                              : scheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w800,
                         ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            _useFullRemaining
-                                ? 'Full remaining selected • ${MoneyFormatter.currency(widget.remaining)}'
-                                : 'Use full remaining ${MoneyFormatter.currency(widget.remaining)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: _useFullRemaining
-                                  ? Theme.of(context).colorScheme.onPrimary
-                                  : Theme.of(
-                                      context,
-                                    ).colorScheme.onSecondaryContainer,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            SmartAmountField(
-              controller: _amount,
-              autofocus: true,
-              labelText: 'Amount',
-              compact: true,
-              onChanged: (_) {
-                if (_useFullRemaining) {
-                  setState(() => _useFullRemaining = false);
-                }
-              },
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _pickDate,
-                    icon: const Icon(Icons.calendar_today_outlined),
-                    label: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(DateFormat('dd MMM yyyy').format(_date)),
-                    ),
+          ),
+          const SizedBox(height: 12),
+          SmartAmountField(
+            controller: _amount,
+            autofocus: true,
+            labelText: 'Amount',
+            compact: true,
+            onChanged: (_) {
+              if (_useFullRemaining) {
+                setState(() => _useFullRemaining = false);
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerLowest,
+                    foregroundColor: scheme.onSurface,
+                  ),
+                  onPressed: _pickDate,
+                  icon: const Icon(Icons.calendar_today_outlined),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(DateFormat('dd MMM yyyy').format(_date)),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final selected = await showModalBottomSheet<String>(
-                        context: context,
-                        showDragHandle: true,
-                        builder: (sheetContext) {
-                          final receive = !widget.debt.isYouOwe;
-                          return SafeArea(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    20,
-                                    4,
-                                    20,
-                                    8,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerLowest,
+                    foregroundColor: scheme.onSurface,
+                  ),
+                  onPressed: () async {
+                    final selected = await showExpressiveModalSheet<String>(
+                      context: context,
+                      builder: (sheetContext) {
+                        final sheetScheme = Theme.of(sheetContext).colorScheme;
+                        final receive = !widget.debt.isYouOwe;
+                        final options = [
+                          (
+                            id: 'main',
+                            icon: Icons.account_balance_wallet_outlined,
+                            title: 'Main Balance',
+                          ),
+                          (
+                            id: 'savings',
+                            icon: Icons.savings_outlined,
+                            title: 'Savings',
+                          ),
+                        ];
+                        return ExpressiveSheet(
+                          title: receive ? 'Receive To' : 'Pay From',
+                          body: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: List.generate(options.length, (index) {
+                              final option = options[index];
+                              final selectedOption = _source == option.id;
+                              return Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: index == options.length - 1
+                                      ? 0
+                                      : AppShapes.groupedGap,
+                                ),
+                                child: ExpressivePressable(
+                                  onTap: () =>
+                                      Navigator.pop(sheetContext, option.id),
+                                  color: selectedOption
+                                      ? sheetScheme.primaryContainer
+                                      : sheetScheme.surfaceContainerLowest,
+                                  borderRadius: AppShapes.groupedCornerRadius(
+                                    index,
+                                    options.length,
                                   ),
-                                  child: Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      receive ? 'Receive To' : 'Pay From',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          option.icon,
+                                          color: selectedOption
+                                              ? sheetScheme.onPrimaryContainer
+                                              : sheetScheme.onSurfaceVariant,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            option.title,
+                                            style: Theme.of(sheetContext)
+                                                .textTheme
+                                                .titleSmall
+                                                ?.copyWith(
+                                                  color: selectedOption
+                                                      ? sheetScheme
+                                                            .onPrimaryContainer
+                                                      : sheetScheme.onSurface,
+                                                  fontWeight: selectedOption
+                                                      ? FontWeight.w800
+                                                      : FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                        if (selectedOption)
+                                          Icon(
+                                            Icons.check_rounded,
+                                            color:
+                                                sheetScheme.onPrimaryContainer,
+                                          ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                                ListTile(
-                                  leading: const Icon(
-                                    Icons.account_balance_wallet_outlined,
-                                  ),
-                                  title: const Text('Main Balance'),
-                                  trailing: _source == 'main'
-                                      ? const Icon(Icons.check_rounded)
-                                      : null,
-                                  onTap: () {
-                                    Navigator.pop(sheetContext, 'main');
-                                  },
-                                ),
-                                ListTile(
-                                  leading: const Icon(Icons.savings_outlined),
-                                  title: const Text('Savings'),
-                                  trailing: _source == 'savings'
-                                      ? const Icon(Icons.check_rounded)
-                                      : null,
-                                  onTap: () {
-                                    Navigator.pop(sheetContext, 'savings');
-                                  },
-                                ),
-                                const SizedBox(height: 8),
-                              ],
-                            ),
-                          );
-                        },
-                      );
+                              );
+                            }),
+                          ),
+                        );
+                      },
+                    );
 
-                      if (!mounted || selected == null) return;
+                    if (!mounted || selected == null) return;
 
-                      setState(() => _source = selected);
-                    },
-                    icon: Icon(
-                      _source == 'main'
-                          ? Icons.account_balance_wallet_outlined
-                          : Icons.savings_outlined,
-                    ),
-                    label: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        _source == 'main' ? 'Main Balance' : 'Savings',
-                      ),
-                    ),
+                    setState(() => _source = selected);
+                  },
+                  icon: Icon(
+                    _source == 'main'
+                        ? Icons.account_balance_wallet_outlined
+                        : Icons.savings_outlined,
+                  ),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(_source == 'main' ? 'Main Balance' : 'Savings'),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _note,
-              maxLength: 120,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Note',
-                hintText: 'Optional',
               ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _note,
+            maxLength: 120,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Note',
+              hintText: 'Optional',
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: FilledButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.check_rounded),
-                label: Text(
-                  widget.payment != null ? 'Save Changes' : 'Record Payment',
-                ),
-              ),
-            ),
-          ],
+          ),
+        ],
+      ),
+      footer: SizedBox(
+        width: double.infinity,
+        height: 50,
+        child: FilledButton.icon(
+          onPressed: _save,
+          icon: const Icon(Icons.check_rounded),
+          label: Text(
+            widget.payment != null ? 'Save Changes' : 'Record Payment',
+          ),
         ),
       ),
     );

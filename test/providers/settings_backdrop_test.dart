@@ -19,11 +19,11 @@ class _FakeDb implements DatabaseService {
 }
 
 void main() {
-  test('SettingsProvider defaults to mist backdrop and persists changes', () async {
+  test('SettingsProvider defaults to plain backdrop and persists changes', () async {
     final db = _FakeDb();
     final provider = SettingsProvider(db);
 
-    expect(provider.appBackdrop, AppBackdrop.mist);
+    expect(provider.appBackdrop, AppBackdrop.plain);
 
     await provider.setAppBackdrop(AppBackdrop.lavender);
     expect(provider.appBackdrop, AppBackdrop.lavender);

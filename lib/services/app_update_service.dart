@@ -92,7 +92,8 @@ class AppUpdateService {
     this.defaultBranch = defaultBranchName,
   }) : _client = client ?? http.Client();
 
-  String get apiUrl => 'https://api.github.com/repos/$owner/$repo/releases/latest';
+  String get apiUrl =>
+      'https://api.github.com/repos/$owner/$repo/releases/latest';
   String get atomFeedUrl => 'https://github.com/$owner/$repo/releases.atom';
   String get rawVersionUrl =>
       'https://raw.githubusercontent.com/$owner/$repo/$defaultBranch/.cashbook_version';
@@ -175,7 +176,8 @@ class AppUpdateService {
           tempDir = Directory.systemTemp;
         }
         final rawFileName = url.split('/').last.split('?').first;
-        final sanitizedName = rawFileName.isNotEmpty && rawFileName.endsWith('.apk')
+        final sanitizedName =
+            rawFileName.isNotEmpty && rawFileName.endsWith('.apk')
             ? rawFileName
             : 'cashbook-update.apk';
         targetPath = '${tempDir.path}${Platform.pathSeparator}$sanitizedName';
@@ -231,8 +233,9 @@ class AppUpdateService {
           lastTime = now;
           bytesSinceLastTime = 0;
 
-          final progress =
-              totalBytes > 0 ? (receivedBytes / totalBytes).clamp(0.0, 1.0) : 0.0;
+          final progress = totalBytes > 0
+              ? (receivedBytes / totalBytes).clamp(0.0, 1.0)
+              : 0.0;
           yield DownloadProgress(
             receivedBytes: receivedBytes,
             totalBytes: totalBytes,
@@ -271,8 +274,9 @@ class AppUpdateService {
     }
   }
 
-  static const MethodChannel _installerChannel =
-      MethodChannel('com.likhs.cashbook/app_installer');
+  static const MethodChannel _installerChannel = MethodChannel(
+    'com.likhs.cashbook/app_installer',
+  );
 
   /// Attempts to launch installation of the downloaded APK file.
   static Future<bool> installApk(String filePath) async {
@@ -314,13 +318,15 @@ class AppUpdateService {
 
     // 1. Try GitHub REST API first
     try {
-      final response = await _client.get(
-        Uri.parse(targetApiUrl),
-        headers: {
-          'Accept': 'application/vnd.github.v3+json',
-          'User-Agent': 'CashBook-App',
-        },
-      ).timeout(const Duration(seconds: 8));
+      final response = await _client
+          .get(
+            Uri.parse(targetApiUrl),
+            headers: {
+              'Accept': 'application/vnd.github.v3+json',
+              'User-Agent': 'CashBook-App',
+            },
+          )
+          .timeout(const Duration(seconds: 8));
 
       if (response.statusCode == 200) {
         return _parseJsonResponse(response.body);
@@ -328,7 +334,10 @@ class AppUpdateService {
 
       if (response.statusCode == 404) {
         // Fallback to Atom feed / raw repo in case latest release endpoint isn't populated
-        final fallback = await _fallbackCheck(targetFeedUrl, targetRawVersionUrl);
+        final fallback = await _fallbackCheck(
+          targetFeedUrl,
+          targetRawVersionUrl,
+        );
         if (fallback.isSuccess) {
           return fallback;
         }
@@ -386,8 +395,9 @@ class AppUpdateService {
     final body = data['body'] as String? ?? '';
     final htmlUrl = data['html_url'] as String? ?? releasesPageUrl;
     final publishedAtStr = data['published_at'] as String?;
-    final publishedAt =
-        publishedAtStr != null ? DateTime.tryParse(publishedAtStr) : null;
+    final publishedAt = publishedAtStr != null
+        ? DateTime.tryParse(publishedAtStr)
+        : null;
 
     String? apkDownloadUrl;
     int? apkSizeBytes;
@@ -409,7 +419,8 @@ class AppUpdateService {
     final parsed = parseVersion(rawTag);
 
     // If no direct asset url is present, construct it accurately
-    final finalDownloadUrl = apkDownloadUrl ??
+    final finalDownloadUrl =
+        apkDownloadUrl ??
         buildDirectApkDownloadUrl(
           owner: owner,
           repo: repo,
@@ -439,13 +450,15 @@ class AppUpdateService {
   }
 
   Future<UpdateCheckResult> _fetchAtomFeed(String feedUrl) async {
-    final response = await _client.get(
-      Uri.parse(feedUrl),
-      headers: {
-        'Accept': 'application/atom+xml, text/xml',
-        'User-Agent': 'CashBook-App',
-      },
-    ).timeout(const Duration(seconds: 8));
+    final response = await _client
+        .get(
+          Uri.parse(feedUrl),
+          headers: {
+            'Accept': 'application/atom+xml, text/xml',
+            'User-Agent': 'CashBook-App',
+          },
+        )
+        .timeout(const Duration(seconds: 8));
 
     if (response.statusCode == 200) {
       return _parseAtomFeed(response.body);
@@ -460,8 +473,9 @@ class AppUpdateService {
   }
 
   UpdateCheckResult _parseAtomFeed(String xmlString) {
-    final entryMatch =
-        RegExp(r'<entry>([\s\S]*?)<\/entry>').firstMatch(xmlString);
+    final entryMatch = RegExp(
+      r'<entry>([\s\S]*?)<\/entry>',
+    ).firstMatch(xmlString);
     if (entryMatch == null) {
       return UpdateCheckResult(
         hasUpdate: false,
@@ -472,18 +486,24 @@ class AppUpdateService {
     }
 
     final entryContent = entryMatch.group(1)!;
-    final titleMatch =
-        RegExp(r'<title>([\s\S]*?)<\/title>').firstMatch(entryContent);
-    final linkMatch =
-        RegExp(r'<link[^>]*href="([^"]+)"').firstMatch(entryContent);
-    final updatedMatch =
-        RegExp(r'<updated>([\s\S]*?)<\/updated>').firstMatch(entryContent);
-    final contentMatch =
-        RegExp(r'<content[^>]*>([\s\S]*?)<\/content>').firstMatch(entryContent);
+    final titleMatch = RegExp(
+      r'<title>([\s\S]*?)<\/title>',
+    ).firstMatch(entryContent);
+    final linkMatch = RegExp(
+      r'<link[^>]*href="([^"]+)"',
+    ).firstMatch(entryContent);
+    final updatedMatch = RegExp(
+      r'<updated>([\s\S]*?)<\/updated>',
+    ).firstMatch(entryContent);
+    final contentMatch = RegExp(
+      r'<content[^>]*>([\s\S]*?)<\/content>',
+    ).firstMatch(entryContent);
 
     final title = titleMatch?.group(1)?.trim() ?? '';
-    final htmlUrl =
-        (linkMatch?.group(1) ?? releasesPageUrl).replaceAll('%2B', '+');
+    final htmlUrl = (linkMatch?.group(1) ?? releasesPageUrl).replaceAll(
+      '%2B',
+      '+',
+    );
     var tagFromLink = '';
     const tagMarker = '/releases/tag/';
     final markerIdx = htmlUrl.indexOf(tagMarker);
@@ -493,8 +513,9 @@ class AppUpdateService {
       );
     }
     final updatedStr = updatedMatch?.group(1)?.trim();
-    final publishedAt =
-        updatedStr != null ? DateTime.tryParse(updatedStr) : null;
+    final publishedAt = updatedStr != null
+        ? DateTime.tryParse(updatedStr)
+        : null;
 
     var rawBody = contentMatch?.group(1) ?? '';
     rawBody = rawBody
@@ -537,13 +558,15 @@ class AppUpdateService {
   }
 
   Future<UpdateCheckResult> _fetchRawVersionFile(String rawUrl) async {
-    final response = await _client.get(
-      Uri.parse(rawUrl),
-      headers: {
-        'Accept': 'text/plain, application/json',
-        'User-Agent': 'CashBook-App',
-      },
-    ).timeout(const Duration(seconds: 8));
+    final response = await _client
+        .get(
+          Uri.parse(rawUrl),
+          headers: {
+            'Accept': 'text/plain, application/json',
+            'User-Agent': 'CashBook-App',
+          },
+        )
+        .timeout(const Duration(seconds: 8));
 
     if (response.statusCode == 200) {
       final raw = response.body.trim();
@@ -650,10 +673,14 @@ class AppUpdateService {
     final remoteClean = remoteVersion.replaceAll(RegExp(r'[^0-9.]'), '');
     final localClean = localVersion.replaceAll(RegExp(r'[^0-9.]'), '');
 
-    final remoteParts =
-        remoteClean.split('.').map((s) => int.tryParse(s) ?? 0).toList();
-    final localParts =
-        localClean.split('.').map((s) => int.tryParse(s) ?? 0).toList();
+    final remoteParts = remoteClean
+        .split('.')
+        .map((s) => int.tryParse(s) ?? 0)
+        .toList();
+    final localParts = localClean
+        .split('.')
+        .map((s) => int.tryParse(s) ?? 0)
+        .toList();
 
     while (remoteParts.length < 3) {
       remoteParts.add(0);

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_shapes.dart';
+import '../../../widgets/expressive_pressable.dart';
+import '../../../widgets/expressive_sheet.dart';
 import 'transaction_models.dart';
 
 class TransactionQuickSheet extends StatelessWidget {
@@ -8,55 +11,52 @@ class TransactionQuickSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Quick Add',
-              style: Theme.of(context).textTheme.titleLarge,
+    final items = [
+      (
+        icon: Icons.south_west_rounded,
+        title: 'Cash In',
+        color: AppSemanticColors.income(context),
+        action: TransactionQuickAction.cashIn,
+      ),
+      (
+        icon: Icons.north_east_rounded,
+        title: 'Cash Out',
+        color: AppSemanticColors.expense(context),
+        action: TransactionQuickAction.cashOut,
+      ),
+      (
+        icon: Icons.savings_outlined,
+        title: 'Add to Savings',
+        color: AppSemanticColors.savings(context),
+        action: TransactionQuickAction.savings,
+      ),
+      (
+        icon: Icons.handshake_outlined,
+        title: 'Add Debt',
+        color: Theme.of(context).colorScheme.primary,
+        action: TransactionQuickAction.debt,
+      ),
+    ];
+
+    return ExpressiveSheet(
+      title: 'Quick Add',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(items.length, (index) {
+          final item = items[index];
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: index == items.length - 1 ? 0 : AppShapes.groupedGap,
             ),
-            const SizedBox(height: 14),
-            TransactionQuickTile(
-              icon: Icons.south_west_rounded,
-              title: 'Cash In',
-              color: AppSemanticColors.income(context),
-              onTap: () => Navigator.pop(
-                context,
-                TransactionQuickAction.cashIn,
-              ),
+            child: TransactionQuickTile(
+              icon: item.icon,
+              title: item.title,
+              color: item.color,
+              borderRadius: AppShapes.groupedCornerRadius(index, items.length),
+              onTap: () => Navigator.pop(context, item.action),
             ),
-            TransactionQuickTile(
-              icon: Icons.north_east_rounded,
-              title: 'Cash Out',
-              color: AppSemanticColors.expense(context),
-              onTap: () => Navigator.pop(
-                context,
-                TransactionQuickAction.cashOut,
-              ),
-            ),
-            TransactionQuickTile(
-              icon: Icons.savings_outlined,
-              title: 'Add to Savings',
-              color: AppSemanticColors.savings(context),
-              onTap: () => Navigator.pop(
-                context,
-                TransactionQuickAction.savings,
-              ),
-            ),
-            TransactionQuickTile(
-              icon: Icons.handshake_outlined,
-              title: 'Add Debt',
-              color: Theme.of(context).colorScheme.primary,
-              onTap: () => Navigator.pop(
-                context,
-                TransactionQuickAction.debt,
-              ),
-            ),
-          ],
-        ),
+          );
+        }),
       ),
     );
   }
@@ -67,6 +67,7 @@ class TransactionQuickTile extends StatelessWidget {
   final String title;
   final Color color;
   final VoidCallback onTap;
+  final BorderRadius? borderRadius;
 
   const TransactionQuickTile({
     super.key,
@@ -74,23 +75,57 @@ class TransactionQuickTile extends StatelessWidget {
     required this.title,
     required this.color,
     required this.onTap,
+    this.borderRadius,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    final scheme = Theme.of(context).colorScheme;
+    final pill = AppSemanticColors.pillPair(context, color);
+
+    return ExpressivePressable(
       onTap: onTap,
-      leading: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.11),
-          borderRadius: BorderRadius.circular(14),
+      color: scheme.surfaceContainerLowest,
+      borderRadius:
+          borderRadius ?? BorderRadius.circular(AppShapes.standaloneRowRadius),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: pill.background,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: pill.foreground),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
-        child: Icon(icon, color: color),
       ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      trailing: const Icon(Icons.chevron_right_rounded),
     );
   }
 }

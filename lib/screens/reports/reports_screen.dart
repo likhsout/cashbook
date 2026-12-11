@@ -4,13 +4,19 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_shapes.dart';
 import '../../models/transaction_model.dart';
 import '../../providers/budget_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../services/statement_export_service.dart';
 import '../../utils/money_formatter.dart';
 import '../../widgets/animated_progress_bar.dart';
+import '../../widgets/expressive_polygon.dart';
+import '../../widgets/expressive_pressable.dart';
+import '../../widgets/metric_percent_text.dart';
 import '../../widgets/month_picker_dialog.dart';
+import '../../widgets/section_header.dart';
 import '../settings/budget_screen.dart';
 import '../transactions/add_transaction_screen.dart';
 import 'widgets/donut_chart.dart';
@@ -363,11 +369,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   _changeMonth(-1);
                 }
               },
-              child: Card(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  boxShadow: AppDepth.card(context),
+                  border: AppDepth.edge(context),
+                  borderRadius: BorderRadius.circular(
+                    AppShapes.standaloneRowRadius,
+                  ),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 8,
+                    vertical: 6,
                   ),
                   child: Row(
                     children: [
@@ -396,9 +410,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                     }
                                   }
                                 },
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(999),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            padding: const EdgeInsets.symmetric(vertical: 6),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               mainAxisSize: MainAxisSize.min,
@@ -417,7 +431,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 ),
                                 if (!_useCustomRange) ...[
                                   const SizedBox(width: 4),
-                                  const Icon(Icons.arrow_drop_down_rounded, size: 20),
+                                  const Icon(
+                                    Icons.arrow_drop_down_rounded,
+                                    size: 20,
+                                  ),
                                 ],
                               ],
                             ),
@@ -434,7 +451,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            OutlinedButton.icon(
+            FilledButton.tonalIcon(
               onPressed: _pickCustomRange,
               icon: const Icon(Icons.date_range_outlined),
               label: Text(
@@ -445,52 +462,90 @@ class _ReportsScreenState extends State<ReportsScreen> {
             if (items.isEmpty)
               _ReportEmpty(onAdd: _openAdd)
             else ...[
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Net Balance',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 6),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          MoneyFormatter.currency(net),
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(
-                                color: net >= 0
-                                    ? AppSemanticColors.income(context)
-                                    : AppSemanticColors.expense(context),
-                              ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppShapes.heroCardRadius),
+                child: Stack(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primaryContainer,
+                        boxShadow: AppDepth.hero(
+                          context,
+                          Theme.of(context).colorScheme.primaryContainer,
+                        ),
+                        borderRadius: BorderRadius.circular(
+                          AppShapes.heroCardRadius,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _Pill(
-                            label: '${items.length} entries',
-                            icon: Icons.receipt_long_outlined,
+                          Text(
+                            'Net Balance',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onPrimaryContainer
+                                      .withValues(alpha: 0.85),
+                                ),
                           ),
-                          _Pill(
-                            label: 'Savings ${savingsRate.toStringAsFixed(0)}%',
-                            icon: Icons.savings_outlined,
+                          const SizedBox(height: 6),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              MoneyFormatter.currency(net),
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onPrimaryContainer,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
                           ),
-                          _Pill(
-                            label:
-                                'Avg daily ${MoneyFormatter.currency(averageDailyExpense)}',
-                            icon: Icons.calendar_today_outlined,
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              _Pill(
+                                label: '${items.length} entries',
+                                icon: Icons.receipt_long_outlined,
+                              ),
+                              _Pill(
+                                label:
+                                    'Savings ${savingsRate.toStringAsFixed(0)}%',
+                                icon: Icons.savings_outlined,
+                              ),
+                              _Pill(
+                                label:
+                                    'Avg daily ${MoneyFormatter.currency(averageDailyExpense)}',
+                                icon: Icons.calendar_today_outlined,
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: ExpressiveWatermark(
+                          shape: ExpressivePolygonShape.sunny,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onPrimaryContainer,
+                          watermarkSize: 120,
+                          offset: const Offset(20, -20),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
@@ -528,151 +583,220 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ],
               if (topExpense != null) ...[
                 const SizedBox(height: 12),
-                Card(
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 5,
-                    ),
-                    leading: Container(
-                      width: 42,
-                      height: 42,
+                Builder(
+                  builder: (context) {
+                    final warnColor = AppSemanticColors.warning(context);
+                    final pill = AppSemanticColors.pillPair(context, warnColor);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppSemanticColors.warning(
-                          context,
-                        ).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        Icons.local_fire_department_outlined,
-                        color: AppSemanticColors.warning(context),
-                      ),
-                    ),
-                    title: const Text(
-                      'Top spending category',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      expense <= 0
-                          ? topExpense.key
-                          : '${topExpense.key} • '
-                                '${((topExpense.value / expense) * 100).toStringAsFixed(0)}% of spending',
-                    ),
-                    trailing: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 110),
-                      child: FittedBox(
-                        child: Text(
-                          MoneyFormatter.currency(topExpense.value),
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        color: Theme.of(context).colorScheme.surfaceContainer,
+                        boxShadow: AppDepth.card(context),
+                        border: AppDepth.edge(context),
+                        borderRadius: BorderRadius.circular(
+                          AppShapes.standaloneRowRadius,
                         ),
                       ),
-                    ),
-                  ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: pill.background,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.local_fire_department_outlined,
+                              color: pill.foreground,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Top spending category',
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  expense <= 0
+                                      ? topExpense.key
+                                      : '${topExpense.key} • '
+                                            '${((topExpense.value / expense) * 100).toStringAsFixed(0)}% of spending',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 110),
+                            child: FittedBox(
+                              child: Text(
+                                MoneyFormatter.currency(topExpense.value),
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ],
               if (highestDay != null) ...[
                 const SizedBox(height: 12),
-                Card(
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 5,
-                    ),
-                    leading: Container(
-                      width: 42,
-                      height: 42,
+                Builder(
+                  builder: (context) {
+                    final scheme = Theme.of(context).colorScheme;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        Icons.bolt_outlined,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                    title: const Text(
-                      'Highest spending day',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      DateFormat(
-                        'dd MMM yyyy',
-                      ).format(DateTime.parse(highestDay.key)),
-                    ),
-                    trailing: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 110),
-                      child: FittedBox(
-                        child: Text(
-                          MoneyFormatter.currency(highestDay.value),
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        color: scheme.surfaceContainer,
+                        boxShadow: AppDepth.card(context),
+                        border: AppDepth.edge(context),
+                        borderRadius: BorderRadius.circular(
+                          AppShapes.standaloneRowRadius,
                         ),
                       ),
-                    ),
-                  ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.bolt_outlined,
+                              color: scheme.onPrimaryContainer,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Highest spending day',
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  DateFormat(
+                                    'dd MMM yyyy',
+                                  ).format(DateTime.parse(highestDay.key)),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 110),
+                            child: FittedBox(
+                              child: Text(
+                                MoneyFormatter.currency(highestDay.value),
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ],
               if (expense > 0 || income > 0) ...[
                 const SizedBox(height: 14),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Visual Breakdown',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            Container(
-                              decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest
-                                    .withValues(alpha: 0.5),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _ChartTabButton(
-                                    label: 'Expense',
-                                    isSelected: _chartTab == 0,
-                                    color: AppSemanticColors.expense(context),
-                                    onTap: () => setState(() => _chartTab = 0),
-                                  ),
-                                  _ChartTabButton(
-                                    label: 'Income',
-                                    isSelected: _chartTab == 1,
-                                    color: AppSemanticColors.income(context),
-                                    onTap: () => setState(() => _chartTab = 1),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-                        DonutChart(
-                          items: _buildDonutData(
-                            _chartTab == 0 ? expenseCategories : incomeCategories,
-                            context,
-                          ),
-                          centerTitle: _chartTab == 0 ? 'Total Spent' : 'Total Earned',
-                        ),
-                      ],
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainer,
+                    boxShadow: AppDepth.card(context),
+                    border: AppDepth.edge(context),
+                    borderRadius: BorderRadius.circular(
+                      AppShapes.chartCardRadius,
                     ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Visual Breakdown',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _ChartTabButton(
+                                  label: 'Expense',
+                                  isSelected: _chartTab == 0,
+                                  color: AppSemanticColors.expense(context),
+                                  onTap: () => setState(() => _chartTab = 0),
+                                ),
+                                _ChartTabButton(
+                                  label: 'Income',
+                                  isSelected: _chartTab == 1,
+                                  color: AppSemanticColors.income(context),
+                                  onTap: () => setState(() => _chartTab = 1),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      DonutChart(
+                        items: _buildDonutData(
+                          _chartTab == 0 ? expenseCategories : incomeCategories,
+                          context,
+                        ),
+                        centerTitle: _chartTab == 0
+                            ? 'Total Spent'
+                            : 'Total Earned',
+                      ),
+                    ],
                   ),
                 ),
               ],
               const SizedBox(height: 14),
-              CashflowBarChart(
-                months: _getHistoricalCashflow(provider),
-              ),
+              CashflowBarChart(months: _getHistoricalCashflow(provider)),
               const SizedBox(height: 24),
               _BreakdownSection(
                 title: 'Expense Breakdown',
@@ -714,108 +838,141 @@ class _BudgetPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final over = totalBudget > 0 && spent > totalBudget;
     final warning = totalBudget > 0 && progress >= 0.80;
     final statusColor = over
-        ? Theme.of(context).colorScheme.error
+        ? scheme.error
         : warning
         ? AppSemanticColors.warning(context)
-        : Theme.of(context).colorScheme.primary;
+        : scheme.primary;
+    final statusPill = AppSemanticColors.pillPair(context, statusColor);
 
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Padding(
-          padding: const EdgeInsets.all(17),
-          child: totalBudget <= 0
-              ? Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        Icons.account_balance_wallet_outlined,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+    return ExpressivePressable(
+      onTap: onTap,
+      color: scheme.surfaceContainer,
+      elevated: true,
+      borderRadius: BorderRadius.circular(AppShapes.heroCardRadius),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: totalBudget <= 0
+            ? Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Monthly Budget',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          SizedBox(height: 3),
-                          Text('No budget set for this month'),
-                        ],
-                      ),
+                    child: Icon(
+                      Icons.account_balance_wallet_outlined,
+                      color: scheme.onPrimaryContainer,
                     ),
-                    const Text(
-                      'Set Budget',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Expanded(
-                          child: Text(
-                            'Monthly Budget',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
                         Text(
-                          '${(progress * 100).toStringAsFixed(0)}%',
-                          style: TextStyle(
-                            color: statusColor,
-                            fontWeight: FontWeight.w800,
-                          ),
+                          'Monthly Budget',
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${MoneyFormatter.currency(spent)} of '
-                      '${MoneyFormatter.currency(totalBudget)}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 11),
-                    AnimatedProgressBar(value: progress, height: 8),
-                    const SizedBox(height: 11),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            over
-                                ? 'Over ${MoneyFormatter.currency(-remaining)}'
-                                : 'Remaining ${MoneyFormatter.currency(remaining)}',
-                            style: TextStyle(
-                              color: statusColor,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
+                        const SizedBox(height: 3),
                         Text(
-                          'Safe/day ${MoneyFormatter.currency(safePerDay)}',
+                          'No budget set for this month',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
                     ),
-                  ],
-                ),
-        ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Set Budget',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: scheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Monthly Budget',
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusPill.background,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: MetricPercentText(
+                          (progress * 100).toStringAsFixed(0),
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: statusPill.foreground,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${MoneyFormatter.currency(spent)} of '
+                    '${MoneyFormatter.currency(totalBudget)}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 11),
+                  AnimatedProgressBar(
+                    value: progress,
+                    height: 8,
+                    color: statusColor,
+                  ),
+                  const SizedBox(height: 11),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          over
+                              ? 'Over ${MoneyFormatter.currency(-remaining)}'
+                              : 'Remaining ${MoneyFormatter.currency(remaining)}',
+                          style: TextStyle(
+                            color: statusColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        'Safe/day ${MoneyFormatter.currency(safePerDay)}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -839,40 +996,59 @@ class _ValueCard extends StatelessWidget {
     final color = positive
         ? AppSemanticColors.income(context)
         : AppSemanticColors.expense(context);
+    final pill = AppSemanticColors.pillPair(context, color);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(15),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        boxShadow: AppDepth.card(context),
+        border: AppDepth.edge(context),
+        borderRadius: BorderRadius.circular(AppShapes.standaloneRowRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: pill.background,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
               positive ? Icons.south_west_rounded : Icons.north_east_rounded,
-              color: color,
-              size: 21,
+              color: pill.foreground,
+              size: 18,
             ),
-            const SizedBox(height: 10),
-            Text(title, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                MoneyFormatter.currency(amount),
-                style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          Text(title, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              MoneyFormatter.currency(amount),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            if (change != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                '${change! >= 0 ? '↑' : '↓'} '
-                '${change!.abs().toStringAsFixed(0)}% vs last month',
-                maxLines: 1,
-                style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (change != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              '${change! >= 0 ? '↑' : '↓'} '
+              '${change!.abs().toStringAsFixed(0)}% vs last month',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -886,18 +1062,27 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(15),
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
+          Icon(icon, size: 15, color: scheme.primary),
           const SizedBox(width: 6),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
         ],
       ),
     );
@@ -919,33 +1104,47 @@ class _BreakdownSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final visible = entries.take(6).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 12),
-        if (entries.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-              child: Center(
-                child: Text(
-                  emptyText,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+        SectionHeader(title: title),
+        const SizedBox(height: 10),
+        if (visible.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              boxShadow: AppDepth.card(context),
+              border: AppDepth.edge(context),
+              borderRadius: BorderRadius.circular(AppShapes.chartCardRadius),
+            ),
+            child: Center(
+              child: Text(
+                emptyText,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
           )
         else
-          ...entries
-              .take(6)
-              .map(
-                (entry) => _BreakdownTile(
-                  name: entry.key,
-                  amount: entry.value,
-                  total: total,
+          ...List.generate(visible.length, (index) {
+            final entry = visible[index];
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: index == visible.length - 1 ? 0 : AppShapes.groupedGap,
+              ),
+              child: _BreakdownTile(
+                name: entry.key,
+                amount: entry.value,
+                total: total,
+                borderRadius: AppShapes.groupedCornerRadius(
+                  index,
+                  visible.length,
                 ),
               ),
+            );
+          }),
       ],
     );
   }
@@ -955,41 +1154,49 @@ class _BreakdownTile extends StatelessWidget {
   final String name;
   final int amount;
   final int total;
+  final BorderRadius borderRadius;
 
   const _BreakdownTile({
     required this.name,
     required this.amount,
     required this.total,
+    required this.borderRadius,
   });
 
   @override
   Widget build(BuildContext context) {
     final progress = total <= 0 ? 0.0 : amount / total;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 9),
-      child: Padding(
-        padding: const EdgeInsets.all(15),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    name,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        boxShadow: AppDepth.card(context),
+        border: AppDepth.edge(context),
+        borderRadius: borderRadius,
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                Text(
-                  MoneyFormatter.currency(amount),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              Text(
+                MoneyFormatter.currency(amount),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
-              ],
-            ),
-            const SizedBox(height: 9),
-            AnimatedProgressBar(value: progress, height: 7),
-          ],
-        ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          AnimatedProgressBar(value: progress, height: 8),
+        ],
       ),
     );
   }
@@ -1002,35 +1209,44 @@ class _ReportEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 30),
-        child: Column(
-          children: [
-            Icon(
-              Icons.insights_outlined,
-              size: 44,
-              color: Theme.of(context).textTheme.bodySmall?.color,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Nothing to report yet',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Add transactions to see spending insights and budget progress.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add transaction'),
-            ),
-          ],
-        ),
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        boxShadow: AppDepth.card(context),
+        border: AppDepth.edge(context),
+        borderRadius: BorderRadius.circular(AppShapes.chartCardRadius),
+      ),
+      child: Column(
+        children: [
+          ExpressivePolygonBadge(
+            icon: Icons.insights_outlined,
+            shape: ExpressivePolygonShape.cookie7,
+            backgroundColor: scheme.secondaryContainer,
+            iconColor: scheme.onSecondaryContainer,
+            size: 56,
+            iconSize: 26,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Nothing to report yet',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Add transactions to see spending insights and budget progress.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Add transaction'),
+          ),
+        ],
       ),
     );
   }
@@ -1051,20 +1267,25 @@ class _ChartTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pill = AppSemanticColors.pillPair(context, color);
+
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        duration: AppMotion.quick,
+        curve: AppMotion.standardCurve,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? color.withValues(alpha: 0.15) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          color: isSelected ? pill.background : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? color : Theme.of(context).colorScheme.onSurfaceVariant,
+            color: isSelected
+                ? pill.foreground
+                : Theme.of(context).colorScheme.onSurfaceVariant,
             fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
             fontSize: 12.5,
           ),

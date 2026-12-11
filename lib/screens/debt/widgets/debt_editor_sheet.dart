@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_shapes.dart';
 import '../../../models/debt_model.dart';
 import '../../../utils/amount_expression.dart';
+import '../../../widgets/expressive_pressable.dart';
+import '../../../widgets/expressive_sheet.dart';
 import '../../../widgets/smart_amount_field.dart';
 import 'debt_models.dart';
 
@@ -149,146 +152,139 @@ class _DebtEditorSheetState extends State<DebtEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          4,
-          20,
-          MediaQuery.viewInsetsOf(context).bottom + 22,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.item == null ? 'Add Debt' : 'Edit Debt',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _DirectionOptionTile(
-                    label: 'You Owe',
-                    subtitle: 'I borrowed',
-                    icon: Icons.call_made_rounded,
-                    selected: _direction == 'you_owe',
-                    onTap: () => setState(() {
-                      _direction = 'you_owe';
-                    }),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _DirectionOptionTile(
-                    label: 'Owed to You',
-                    subtitle: 'I lent',
-                    icon: Icons.call_received_rounded,
-                    selected: _direction == 'owed_to_you',
-                    onTap: () => setState(() {
-                      _direction = 'owed_to_you';
-                    }),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            SmartAmountField(
-              controller: _amount,
-              autofocus: widget.item == null,
-              labelText: 'Total Amount',
-              hintText: 'Enter amount first',
-              compact: true,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _person,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Person / Name',
-                hintText: 'Who is this debt with?',
-                prefixIcon: Icon(Icons.person_outline_rounded),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _pickCreated,
-                    icon: const Icon(Icons.calendar_today_outlined),
-                    label: FittedBox(
-                      child: Text(DateFormat('dd MMM yyyy').format(_createdAt)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _pickDue,
-                    icon: const Icon(Icons.event_outlined),
-                    label: FittedBox(
-                      child: Text(
-                        _dueDate == null
-                            ? 'Add Due Date'
-                            : DateFormat('dd MMM yyyy').format(_dueDate!),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (_dueDate != null)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => setState(() {
-                    _dueDate = null;
+    final scheme = Theme.of(context).colorScheme;
+
+    return ExpressiveSheet(
+      title: widget.item == null ? 'Add Debt' : 'Edit Debt',
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _DirectionOptionTile(
+                  label: 'You Owe',
+                  subtitle: 'I borrowed',
+                  icon: Icons.call_made_rounded,
+                  selected: _direction == 'you_owe',
+                  onTap: () => setState(() {
+                    _direction = 'you_owe';
                   }),
-                  child: const Text('Remove due date'),
                 ),
               ),
-            if (widget.item != null) ...[
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Icon(
-                    Icons.history_rounded,
-                    size: 16,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Use this due date field only to correct a mistake. Use Extend Date when the actual deadline is moved.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: _DirectionOptionTile(
+                  label: 'Owed to You',
+                  subtitle: 'I lent',
+                  icon: Icons.call_received_rounded,
+                  selected: _direction == 'owed_to_you',
+                  onTap: () => setState(() {
+                    _direction = 'owed_to_you';
+                  }),
+                ),
               ),
             ],
-            const SizedBox(height: 8),
-            TextField(
-              controller: _note,
-              maxLines: 3,
-              maxLength: 180,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Note',
-                hintText: 'Optional context',
-                alignLabelWithHint: true,
+          ),
+          const SizedBox(height: 16),
+          SmartAmountField(
+            controller: _amount,
+            autofocus: widget.item == null,
+            labelText: 'Total Amount',
+            hintText: 'Enter amount first',
+            compact: true,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _person,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Person / Name',
+              hintText: 'Who is this debt with?',
+              prefixIcon: Icon(Icons.person_outline_rounded),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerLowest,
+                    foregroundColor: scheme.onSurface,
+                  ),
+                  onPressed: _pickCreated,
+                  icon: const Icon(Icons.calendar_today_outlined),
+                  label: FittedBox(
+                    child: Text(DateFormat('dd MMM yyyy').format(_createdAt)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerLowest,
+                    foregroundColor: scheme.onSurface,
+                  ),
+                  onPressed: _pickDue,
+                  icon: const Icon(Icons.event_outlined),
+                  label: FittedBox(
+                    child: Text(
+                      _dueDate == null
+                          ? 'Add Due Date'
+                          : DateFormat('dd MMM yyyy').format(_dueDate!),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_dueDate != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => setState(() {
+                  _dueDate = null;
+                }),
+                child: const Text('Remove due date'),
               ),
             ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: FilledButton(
-                onPressed: _save,
-                child: Text(widget.item == null ? 'Save Debt' : 'Update Debt'),
-              ),
+          if (widget.item != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(Icons.history_rounded, size: 16, color: scheme.primary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Use this due date field only to correct a mistake. Use Extend Date when the actual deadline is moved.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
             ),
           ],
+          const SizedBox(height: 8),
+          TextField(
+            controller: _note,
+            maxLines: 3,
+            maxLength: 180,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Note',
+              hintText: 'Optional context',
+              alignLabelWithHint: true,
+            ),
+          ),
+        ],
+      ),
+      footer: SizedBox(
+        width: double.infinity,
+        height: 50,
+        child: FilledButton(
+          onPressed: _save,
+          child: Text(widget.item == null ? 'Save Debt' : 'Update Debt'),
         ),
       ),
     );
@@ -313,38 +309,34 @@ class _DirectionOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = selected ? scheme.primary : scheme.onSurface;
+    final fg = selected ? scheme.onPrimaryContainer : scheme.onSurface;
 
-    return InkWell(
+    return ExpressivePressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: selected
-              ? scheme.primary.withValues(alpha: 0.10)
-              : scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: selected
-                ? scheme.primary.withValues(alpha: 0.55)
-                : Theme.of(context).dividerColor,
-          ),
-        ),
+      color: selected ? scheme.primaryContainer : scheme.surfaceContainerLowest,
+      borderRadius: BorderRadius.circular(AppShapes.standaloneRowRadius),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
         child: Column(
           children: [
-            Icon(icon, color: color),
+            Icon(icon, color: fg),
             const SizedBox(height: 8),
             FittedBox(
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: color, fontWeight: FontWeight.w800),
+                style: TextStyle(color: fg, fontWeight: FontWeight.w800),
               ),
             ),
             const SizedBox(height: 2),
-            Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              subtitle,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: selected
+                    ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
+                    : scheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       ),

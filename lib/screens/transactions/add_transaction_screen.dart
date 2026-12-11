@@ -4,12 +4,15 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_shapes.dart';
 import '../../models/transaction_model.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/cloud_sync_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../utils/amount_expression.dart';
 import '../../utils/category_icon.dart';
+import '../../widgets/expressive_numeric_keyboard.dart';
 import '../../widgets/smart_amount_field.dart';
 
 class AddTransactionScreen extends StatefulWidget {
@@ -42,6 +45,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _isSaving = false;
   bool _saveCompleted = false;
   bool _queuedDefaultCategory = false;
+  bool _keypadDismissed = false;
   String? _categoryPulse;
 
   Color get _typeColor => _type == 'income'
@@ -51,6 +55,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   @override
   void initState() {
     super.initState();
+    _amountFocusNode.addListener(_onAmountFocusChanged);
+    _amountController.addListener(_onAmountTextChanged);
 
     final transaction = widget.transaction;
 
@@ -72,8 +78,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
+  void _onAmountFocusChanged() {
+    if (_amountFocusNode.hasFocus) {
+      _keypadDismissed = false;
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _onAmountTextChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _amountFocusNode.removeListener(_onAmountFocusChanged);
+    _amountController.removeListener(_onAmountTextChanged);
     _amountController.dispose();
     _noteController.dispose();
     _amountFocusNode.dispose();
@@ -379,7 +398,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       String finalNote = _noteController.text.trim();
       if (widget.isEditing) {
         final existingBook = widget.transaction?.customBook;
-        if (existingBook != null && !finalNote.contains('[Book: $existingBook]')) {
+        if (existingBook != null &&
+            !finalNote.contains('[Book: $existingBook]')) {
           finalNote = finalNote.isEmpty
               ? '[Book: $existingBook]'
               : '$finalNote [Book: $existingBook]';
@@ -470,8 +490,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       visibleNames[visibleNames.length - 1] = _category!;
     }
 
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    final neutralSurface = Theme.of(context).colorScheme.surfaceContainerLow;
+    final scheme = Theme.of(context).colorScheme;
+    final showDockedKeypad =
+        !_isSaving &&
+        !_saveCompleted &&
+        _amountFocusNode.hasFocus &&
+        !_keypadDismissed;
+    final liveAmount = AmountExpression.evaluate(_amountController.text);
+    final hasExpression = SmartAmountEditingHelper.hasArithmeticOperator(
+      _amountController.text,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -481,73 +509,122 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ),
       ),
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: SizedBox(
-          height: 52,
-          child: AnimatedScale(
-            scale: _saveCompleted ? 0.98 : 1,
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            child: FilledButton(
-              style: _saveCompleted
-                  ? FilledButton.styleFrom(
-                      backgroundColor: AppSemanticColors.income(context),
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: AppSemanticColors.income(
-                        context,
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedSize(
+              duration: AppMotion.medium,
+              curve: AppMotion.standardCurve,
+              alignment: Alignment.bottomCenter,
+              child: showDockedKeypad
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: ExpressiveNumericKeyboard(
+                        compact: true,
+                        accentColor: _typeColor,
+                        liveResult: liveAmount,
+                        resultLabel: 'Live total',
+                        hasExpression: hasExpression,
+                        enabled: !_isSaving,
+                        onDigit: (digit) =>
+                            SmartAmountEditingHelper.insertDigit(
+                              _amountController,
+                              digit,
+                            ),
+                        onOperator: (op) =>
+                            SmartAmountEditingHelper.appendOperator(
+                              _amountController,
+                              op,
+                            ),
+                        onBackspace: () => SmartAmountEditingHelper.backspace(
+                          _amountController,
+                        ),
+                        onClear: () =>
+                            SmartAmountEditingHelper.clear(_amountController),
+                        onDismiss: () {
+                          setState(() => _keypadDismissed = true);
+                          _amountFocusNode.unfocus();
+                        },
                       ),
-                      disabledForegroundColor: Colors.white,
                     )
-                  : null,
-              onPressed: _isSaving || _saveCompleted ? null : _save,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                switchInCurve: Curves.easeOutBack,
-                switchOutCurve: Curves.easeIn,
-                transitionBuilder: (child, animation) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: ScaleTransition(
-                      scale: Tween<double>(
-                        begin: 0.92,
-                        end: 1,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  );
-                },
-                child: _saveCompleted
-                    ? const Row(
-                        key: ValueKey('saved'),
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.check_circle_rounded),
-                          SizedBox(width: 8),
-                          Text(
-                            'Saved',
-                            style: TextStyle(fontWeight: FontWeight.w800),
+                  : const SizedBox.shrink(),
+            ),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: AnimatedScale(
+                scale: _saveCompleted ? 0.98 : 1,
+                duration: AppMotion.quick,
+                curve: AppMotion.standardCurve,
+                child: FilledButton(
+                  style: _saveCompleted
+                      ? FilledButton.styleFrom(
+                          backgroundColor: AppSemanticColors.income(context),
+                          foregroundColor: AppColors.accessibleForeground(
+                            AppSemanticColors.income(context),
                           ),
-                        ],
-                      )
-                    : _isSaving
-                    ? const SizedBox(
-                        key: ValueKey('saving'),
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      )
-                    : Text(
-                        widget.isEditing
-                            ? 'Update Transaction'
-                            : _type == 'income'
-                            ? 'Save Cash In'
-                            : 'Save Cash Out',
-                        key: ValueKey(_type),
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
+                          disabledBackgroundColor: AppSemanticColors.income(
+                            context,
+                          ),
+                          disabledForegroundColor:
+                              AppColors.accessibleForeground(
+                                AppSemanticColors.income(context),
+                              ),
+                        )
+                      : null,
+                  onPressed: _isSaving || _saveCompleted ? null : _save,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    switchInCurve: Curves.easeOutBack,
+                    switchOutCurve: Curves.easeIn,
+                    transitionBuilder: (child, animation) {
+                      return FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(
+                          scale: Tween<double>(
+                            begin: 0.92,
+                            end: 1,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: _saveCompleted
+                        ? const Row(
+                            key: ValueKey('saved'),
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.check_circle_rounded),
+                              SizedBox(width: 8),
+                              Text(
+                                'Saved',
+                                style: TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                            ],
+                          )
+                        : _isSaving
+                        ? const SizedBox(
+                            key: ValueKey('saving'),
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          )
+                        : Text(
+                            widget.isEditing
+                                ? 'Update Transaction'
+                                : _type == 'income'
+                                ? 'Save Cash In'
+                                : 'Save Cash Out',
+                            key: ValueKey(_type),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
       body: SafeArea(
@@ -574,7 +651,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 Builder(
                   builder: (context) {
                     final txProvider = context.watch<TransactionProvider>();
-                    final effectiveBook = widget.transaction?.customBook ??
+                    final effectiveBook =
+                        widget.transaction?.customBook ??
                         (txProvider.isCustomBookSelected
                             ? txProvider.selectedCustomBook
                             : null);
@@ -585,27 +663,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       margin: const EdgeInsets.only(bottom: 14),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 9,
+                        vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primaryContainer
-                            .withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .primary
-                              .withValues(alpha: 0.22),
-                        ),
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
                         children: [
                           Icon(
                             Icons.folder_special_rounded,
                             size: 16,
-                            color: Theme.of(context).colorScheme.primary,
+                            color: scheme.onPrimaryContainer,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -659,68 +728,53 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ),
                 const SizedBox(height: 8),
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
+                  duration: AppMotion.quick,
+                  curve: AppMotion.standardCurve,
                   decoration: BoxDecoration(
-                    color: _typeColor.withValues(alpha: 0.055),
-                    borderRadius: BorderRadius.circular(18),
+                    color: scheme.surfaceContainer,
+                    boxShadow: AppDepth.card(context),
+                    border: AppDepth.edge(context),
+                    borderRadius: BorderRadius.circular(
+                      AppShapes.standaloneRowRadius,
+                    ),
                   ),
                   child: SmartAmountField(
                     focusNode: _amountFocusNode,
                     controller: _amountController,
                     enabled: !_isSaving,
                     autofocus: false,
+                    inlineKeypad: false,
                     labelText: 'Amount',
                     hintText: 'Enter Amount',
-                    premiumCalculator: false,
                     compact: true,
                     accentColor: _typeColor,
                     resultLabel: 'Live total',
                     textAlign: TextAlign.start,
+                    onTapField: () {
+                      if (_keypadDismissed) {
+                        setState(() => _keypadDismissed = false);
+                      }
+                    },
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
                       letterSpacing: -0.5,
                       color: _typeColor,
                     ),
                     prefixStyle: TextStyle(
                       color: _typeColor,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
                     ),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 18,
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide(
-                        color: _typeColor.withValues(alpha: 0.24),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide(
-                        color: _typeColor.withValues(alpha: 0.28),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide(color: _typeColor, width: 1.6),
-                    ),
-                    errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                    focusedErrorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide(
-                        color: Theme.of(context).colorScheme.error,
-                        width: 1.6,
-                      ),
-                    ),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
                     validator: (amount) {
                       if (amount == null || amount <= 0) {
                         return 'Enter a valid amount';
@@ -768,20 +822,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             showCheckmark: false,
                             visualDensity: VisualDensity.compact,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
+                              horizontal: 8,
+                              vertical: 4,
                             ),
                             labelPadding: const EdgeInsets.only(
                               left: 3,
                               right: 5,
                             ),
-                            backgroundColor: neutralSurface,
-                            selectedColor: _typeColor.withValues(alpha: 0.14),
-                            side: BorderSide(
-                              color: selected
-                                  ? _typeColor.withValues(alpha: 0.68)
-                                  : Theme.of(context).dividerColor,
-                            ),
+                            backgroundColor: scheme.surfaceContainer,
+                            selectedColor: AppSemanticColors.pillPair(
+                              context,
+                              _typeColor,
+                            ).background,
+                            side: BorderSide.none,
                             avatar: Icon(
                               selected
                                   ? Icons.check_circle_rounded
@@ -791,8 +844,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                     ),
                               size: 18,
                               color: selected
-                                  ? _typeColor
-                                  : onSurface.withValues(alpha: 0.78),
+                                  ? AppSemanticColors.pillPair(
+                                      context,
+                                      _typeColor,
+                                    ).foreground
+                                  : scheme.onSurfaceVariant,
                             ),
                             label: Text(
                               isLegacy ? '$name (old)' : name,
@@ -800,7 +856,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               overflow: TextOverflow.fade,
                               softWrap: false,
                               style: TextStyle(
-                                color: selected ? _typeColor : onSurface,
+                                color: selected
+                                    ? AppSemanticColors.pillPair(
+                                        context,
+                                        _typeColor,
+                                      ).foreground
+                                    : scheme.onSurface,
                                 fontWeight: selected
                                     ? FontWeight.w800
                                     : FontWeight.w600,
@@ -1102,9 +1163,7 @@ class _ActionPill extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(15),
-            border: Border.all(
-              color: theme.dividerColor,
-            ),
+            border: Border.all(color: theme.dividerColor),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

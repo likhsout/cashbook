@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 import '../services/database_service.dart';
+import '../services/notification_service.dart';
 import '../utils/money_formatter.dart';
 
 enum UpdateFrequency {
@@ -25,6 +26,7 @@ class SettingsProvider extends ChangeNotifier {
   static const _dynamicColorKey = 'dynamic_color_enabled';
   static const _materialColorKey = 'material_color';
   static const _backdropKey = 'app_backdrop';
+  static const _oledDarkKey = 'oled_dark_enabled';
   static const _currencySymbolKey = 'currency_symbol';
   static const _currencyCodeKey = 'currency_code';
   static const _dailyReminderEnabledKey = 'daily_reminder_enabled';
@@ -34,7 +36,8 @@ class SettingsProvider extends ChangeNotifier {
 
   ThemeMode _themeMode = ThemeMode.system;
   MaterialPalette _materialPalette = MaterialPalette.emerald;
-  AppBackdrop _appBackdrop = AppBackdrop.mist;
+  AppBackdrop _appBackdrop = AppBackdrop.plain;
+  bool _oledDark = false;
   bool _dynamicColorEnabled = true;
   bool _hideBalance = false;
   String _currencySymbol = '৳';
@@ -48,6 +51,7 @@ class SettingsProvider extends ChangeNotifier {
   ThemeMode get themeMode => _themeMode;
   MaterialPalette get materialPalette => _materialPalette;
   AppBackdrop get appBackdrop => _appBackdrop;
+  bool get oledDark => _oledDark;
   Color get materialSeed => _materialPalette.seed;
   bool get dynamicColorEnabled => _dynamicColorEnabled;
   bool get hideBalance => _hideBalance;
@@ -87,13 +91,26 @@ class SettingsProvider extends ChangeNotifier {
         _materialColorKey,
       );
       final savedBackdrop = await _databaseService.getSetting(_backdropKey);
+      final savedOledDark = await _databaseService.getSetting(_oledDarkKey);
       final legacyMaterial = await _databaseService.getSetting('theme_accent');
-      final savedCurrencySymbol = await _databaseService.getSetting(_currencySymbolKey);
-      final savedCurrencyCode = await _databaseService.getSetting(_currencyCodeKey);
-      final savedReminderEnabled = await _databaseService.getSetting(_dailyReminderEnabledKey);
-      final savedReminderTime = await _databaseService.getSetting(_dailyReminderTimeKey);
-      final savedUpdateFreq = await _databaseService.getSetting(_updateFrequencyKey);
-      final savedLastCheck = await _databaseService.getSetting(_lastUpdateCheckKey);
+      final savedCurrencySymbol = await _databaseService.getSetting(
+        _currencySymbolKey,
+      );
+      final savedCurrencyCode = await _databaseService.getSetting(
+        _currencyCodeKey,
+      );
+      final savedReminderEnabled = await _databaseService.getSetting(
+        _dailyReminderEnabledKey,
+      );
+      final savedReminderTime = await _databaseService.getSetting(
+        _dailyReminderTimeKey,
+      );
+      final savedUpdateFreq = await _databaseService.getSetting(
+        _updateFrequencyKey,
+      );
+      final savedLastCheck = await _databaseService.getSetting(
+        _lastUpdateCheckKey,
+      );
 
       _themeMode = switch (savedTheme) {
         'light' => ThemeMode.light,
@@ -107,6 +124,7 @@ class SettingsProvider extends ChangeNotifier {
         savedMaterial ?? legacyMaterial,
       );
       _appBackdrop = AppColors.backdropFromStorage(savedBackdrop);
+      _oledDark = savedOledDark == 'true';
       if (savedCurrencySymbol != null && savedCurrencySymbol.isNotEmpty) {
         _currencySymbol = savedCurrencySymbol;
       }
@@ -138,6 +156,12 @@ class SettingsProvider extends ChangeNotifier {
 
       if (savedLastCheck != null) {
         _lastUpdateCheckTime = DateTime.tryParse(savedLastCheck);
+      }
+      if (_dailyReminderEnabled) {
+        await NotificationService.syncDailyReminder(
+          enabled: true,
+          time: _dailyReminderTime,
+        );
       }
     } finally {
       _isLoaded = true;
@@ -180,6 +204,13 @@ class SettingsProvider extends ChangeNotifier {
     await _databaseService.setSetting(_backdropKey, value.name);
   }
 
+  Future<void> setOledDark(bool value) async {
+    if (_oledDark == value) return;
+    _oledDark = value;
+    notifyListeners();
+    await _databaseService.setSetting(_oledDarkKey, value.toString());
+  }
+
   Future<void> setHideBalance(bool value) async {
     if (_hideBalance == value) return;
     _hideBalance = value;
@@ -187,7 +218,10 @@ class SettingsProvider extends ChangeNotifier {
     await _databaseService.setSetting(_hideBalanceKey, value.toString());
   }
 
-  Future<void> setCurrency({required String symbol, required String code}) async {
+  Future<void> setCurrency({
+    required String symbol,
+    required String code,
+  }) async {
     if (_currencySymbol == symbol && _currencyCode == code) return;
     _currencySymbol = symbol;
     _currencyCode = code;
@@ -201,7 +235,14 @@ class SettingsProvider extends ChangeNotifier {
     if (_dailyReminderEnabled == value) return;
     _dailyReminderEnabled = value;
     notifyListeners();
-    await _databaseService.setSetting(_dailyReminderEnabledKey, value.toString());
+    await _databaseService.setSetting(
+      _dailyReminderEnabledKey,
+      value.toString(),
+    );
+    await NotificationService.syncDailyReminder(
+      enabled: _dailyReminderEnabled,
+      time: _dailyReminderTime,
+    );
   }
 
   Future<void> setDailyReminderTime(TimeOfDay time) async {
@@ -210,6 +251,10 @@ class SettingsProvider extends ChangeNotifier {
     await _databaseService.setSetting(
       _dailyReminderTimeKey,
       '${time.hour}:${time.minute}',
+    );
+    await NotificationService.syncDailyReminder(
+      enabled: _dailyReminderEnabled,
+      time: _dailyReminderTime,
     );
   }
 
@@ -233,4 +278,3 @@ class SettingsProvider extends ChangeNotifier {
     await setHideBalance(!_hideBalance);
   }
 }
-

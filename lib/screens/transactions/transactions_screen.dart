@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_shapes.dart';
 import '../../models/debt_model.dart';
 import '../../models/debt_payment_model.dart';
 import '../../models/savings_transfer_model.dart';
@@ -16,6 +18,8 @@ import '../../providers/debt_provider.dart';
 import '../../providers/savings_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../services/statement_export_service.dart';
+import '../../widgets/bottom_search_bar.dart';
+import '../../widgets/expressive_sheet.dart';
 import '../../widgets/savings_transfer_sheet.dart';
 import '../../widgets/scrolling_subtitle.dart';
 import '../../widgets/transaction_tile.dart';
@@ -60,9 +64,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     await HapticFeedback.selectionClick();
     if (!mounted) return;
 
-    final action = await showModalBottomSheet<TransactionQuickAction>(
+    final action = await showExpressiveModalSheet<TransactionQuickAction>(
       context: context,
-      showDragHandle: true,
       builder: (sheetContext) => const TransactionQuickSheet(),
     );
 
@@ -107,10 +110,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   Future<void> _openSavingsAdd() async {
-    final changed = await showSavingsTransferSheet(
-      context,
-      deposit: true,
-    );
+    final changed = await showSavingsTransferSheet(context, deposit: true);
 
     if (!mounted || changed != true) return;
 
@@ -174,10 +174,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     await HapticFeedback.selectionClick();
     if (!mounted) return;
 
-    final action = await showModalBottomSheet<CashAction>(
+    final action = await showExpressiveModalSheet<CashAction>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
       builder: (sheetContext) => CashDetailSheet(item: item),
     );
 
@@ -204,9 +202,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     await HapticFeedback.selectionClick();
     if (!mounted) return;
 
-    final openManage = await showModalBottomSheet<bool>(
+    final openManage = await showExpressiveModalSheet<bool>(
       context: context,
-      showDragHandle: true,
       builder: (sheetContext) => SavingsDetailSheet(item: item),
     );
 
@@ -282,7 +279,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 context.read<CloudSyncProvider>().scheduleAutoSync();
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Could not restore transaction.')),
+                  const SnackBar(
+                    content: Text('Could not restore transaction.'),
+                  ),
                 );
               }
             },
@@ -418,10 +417,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   Future<void> _showFilters(List<String> categories) async {
-    final result = await showModalBottomSheet<TransactionFilterResult>(
+    final result = await showExpressiveModalSheet<TransactionFilterResult>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (sheetContext) => TransactionFilterSheet(
         initialType: _typeFilter,
         initialDate: _dateFilter,
@@ -562,148 +559,154 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           const SizedBox(width: 12),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await Future.wait([
-            transactions.loadTransactions(),
-            savings.load(),
-            debts.load(),
-          ]);
-        },
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
-          children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              child: _searchOpen
-                  ? Card(
-                      key: const ValueKey('search'),
+      body: Stack(
+        children: [
+          RefreshIndicator(
+            onRefresh: () async {
+              await Future.wait([
+                transactions.loadTransactions(),
+                savings.load(),
+                debts.load(),
+              ]);
+            },
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(16, 4, 16, _searchOpen ? 168 : 116),
+              children: [
+                // Quick Filter Chips Bar
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _QuickFilterChip(
+                        label: 'All',
+                        selected:
+                            _typeFilter == TransactionTypeFilter.all &&
+                            !_onlyActiveBook,
+                        onTap: () {
+                          setState(() {
+                            _typeFilter = TransactionTypeFilter.all;
+                            _onlyActiveBook = false;
+                          });
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      _QuickFilterChip(
+                        label: 'Income',
+                        icon: Icons.arrow_downward_rounded,
+                        semanticColor: AppSemanticColors.income(context),
+                        selected: _typeFilter == TransactionTypeFilter.income,
+                        onTap: () {
+                          setState(() {
+                            _typeFilter =
+                                _typeFilter == TransactionTypeFilter.income
+                                ? TransactionTypeFilter.all
+                                : TransactionTypeFilter.income;
+                          });
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      _QuickFilterChip(
+                        label: 'Expense',
+                        icon: Icons.arrow_upward_rounded,
+                        semanticColor: AppSemanticColors.expense(context),
+                        selected: _typeFilter == TransactionTypeFilter.expense,
+                        onTap: () {
+                          setState(() {
+                            _typeFilter =
+                                _typeFilter == TransactionTypeFilter.expense
+                                ? TransactionTypeFilter.all
+                                : TransactionTypeFilter.expense;
+                          });
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      _QuickFilterChip(
+                        label: transactions.activeBookTitle,
+                        icon: transactions.selectedCustomBook == null
+                            ? Icons.calendar_month_rounded
+                            : Icons.auto_stories_rounded,
+                        semanticColor: scheme.primary,
+                        selected: _onlyActiveBook,
+                        onTap: () {
+                          setState(() {
+                            _onlyActiveBook = !_onlyActiveBook;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                Row(
+                  children: [
+                    Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.all(11),
-                        child: TextField(
-                          autofocus: true,
-                          onChanged: (value) => setState(() => _query = value),
-                          decoration: const InputDecoration(
-                            hintText:
-                                'Search note, category, savings or amount',
-                            prefixIcon: Icon(Icons.search_rounded),
-                          ),
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Text(
+                          _activeFilterCount == 0
+                              ? 'ALL ACTIVITY'
+                              : '$_activeFilterCount FILTERS ACTIVE',
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.0,
+                              ),
                         ),
                       ),
-                    )
-                  : const SizedBox.shrink(key: ValueKey('no-search')),
-            ),
-            if (_searchOpen) const SizedBox(height: 10),
-
-            // Quick Filter Chips Bar
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _QuickFilterChip(
-                    label: 'All',
-                    selected:
-                        _typeFilter == TransactionTypeFilter.all &&
-                        !_onlyActiveBook,
-                    onTap: () {
-                      setState(() {
-                        _typeFilter = TransactionTypeFilter.all;
-                        _onlyActiveBook = false;
-                      });
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  _QuickFilterChip(
-                    label: 'Income',
-                    icon: Icons.arrow_downward_rounded,
-                    semanticColor: AppSemanticColors.income(context),
-                    selected: _typeFilter == TransactionTypeFilter.income,
-                    onTap: () {
-                      setState(() {
-                        _typeFilter =
-                            _typeFilter == TransactionTypeFilter.income
-                            ? TransactionTypeFilter.all
-                            : TransactionTypeFilter.income;
-                      });
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  _QuickFilterChip(
-                    label: 'Expense',
-                    icon: Icons.arrow_upward_rounded,
-                    semanticColor: AppSemanticColors.expense(context),
-                    selected: _typeFilter == TransactionTypeFilter.expense,
-                    onTap: () {
-                      setState(() {
-                        _typeFilter =
-                            _typeFilter == TransactionTypeFilter.expense
-                            ? TransactionTypeFilter.all
-                            : TransactionTypeFilter.expense;
-                      });
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  _QuickFilterChip(
-                    label: transactions.activeBookTitle,
-                    icon: transactions.selectedCustomBook == null
-                        ? Icons.calendar_month_rounded
-                        : Icons.auto_stories_rounded,
-                    semanticColor: scheme.primary,
-                    selected: _onlyActiveBook,
-                    onTap: () {
-                      setState(() {
-                        _onlyActiveBook = !_onlyActiveBook;
-                      });
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _activeFilterCount == 0
-                        ? 'All activity'
-                        : '$_activeFilterCount filters active',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                    ),
+                    if (_activeFilterCount > 0)
+                      TextButton(
+                        onPressed: _resetFilters,
+                        child: const Text('Reset'),
+                      ),
+                    Badge(
+                      isLabelVisible: _activeFilterCount > 0,
+                      label: Text('$_activeFilterCount'),
+                      child: IconButton.filledTonal(
+                        tooltip: 'Filter & Sort',
+                        onPressed: () => _showFilters(categories),
+                        style: IconButton.styleFrom(
+                          backgroundColor: scheme.surfaceContainerHighest,
+                          foregroundColor: scheme.onSurfaceVariant,
+                          minimumSize: const Size(42, 42),
+                        ),
+                        icon: const Icon(Icons.tune_rounded, size: 20),
+                      ),
+                    ),
+                  ],
                 ),
-                if (_activeFilterCount > 0)
-                  TextButton(
-                    onPressed: _resetFilters,
-                    child: const Text('Reset'),
-                  ),
-                Badge(
-                  isLabelVisible: _activeFilterCount > 0,
-                  label: Text('$_activeFilterCount'),
-                  child: IconButton.filledTonal(
-                    tooltip: 'Filter & Sort',
-                    onPressed: () => _showFilters(categories),
-                    icon: const Icon(Icons.tune_rounded, size: 20),
-                  ),
-                ),
+                const SizedBox(height: 12),
+                if (loading && !hasData)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 80),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (activities.isEmpty)
+                  TransactionEmptyView(
+                    hasFilters:
+                        _activeFilterCount > 0 || _query.trim().isNotEmpty,
+                    onReset: _resetFilters,
+                    onAdd: _openQuickAdd,
+                  )
+                else
+                  ..._groupedList(transactions, activities),
               ],
             ),
-            const SizedBox(height: 14),
-            if (loading && !hasData)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 80),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (activities.isEmpty)
-              TransactionEmptyView(
-                hasFilters: _activeFilterCount > 0 || _query.trim().isNotEmpty,
-                onReset: _resetFilters,
-                onAdd: _openQuickAdd,
-              )
-            else
-              ..._groupedList(transactions, activities),
-          ],
-        ),
+          ),
+          BottomSearchBar(
+            isOpen: _searchOpen,
+            hintText: 'Search note, category, savings or amount',
+            query: _query,
+            onChanged: (value) => setState(() => _query = value),
+            onClose: () => setState(() {
+              _searchOpen = false;
+              _query = '';
+            }),
+          ),
+        ],
       ),
     );
   }
@@ -712,86 +715,105 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     TransactionProvider provider,
     List<ActivityItem> items,
   ) {
-    final widgets = <Widget>[];
-    String? previousGroup;
-
+    final grouped = <({String label, List<ActivityItem> entries})>[];
     for (final activity in items) {
-      final group = transactionGroupLabel(activity.date);
-
-      if (group != previousGroup) {
-        widgets.add(
-          Padding(
-            padding: EdgeInsets.only(
-              top: previousGroup == null ? 0 : 10,
-              bottom: 8,
-            ),
-            child: Text(group, style: Theme.of(context).textTheme.titleSmall),
-          ),
-        );
-        previousGroup = group;
-      }
-
-      if (activity.cash != null) {
-        final item = activity.cash!;
-
-        widgets.add(
-          Dismissible(
-            key: ValueKey('transaction-${item.id}'),
-            direction: DismissDirection.horizontal,
-            background: const TransactionSwipeBackground(
-              alignment: Alignment.centerLeft,
-              icon: Icons.edit_outlined,
-              label: 'Edit',
-              destructive: false,
-            ),
-            secondaryBackground: const TransactionSwipeBackground(
-              alignment: Alignment.centerRight,
-              icon: Icons.delete_outline_rounded,
-              label: 'Delete',
-              destructive: true,
-            ),
-            confirmDismiss: (direction) async {
-              if (direction == DismissDirection.startToEnd) {
-                await HapticFeedback.selectionClick();
-                await _editTransaction(item);
-                return false;
-              }
-
-              await HapticFeedback.mediumImpact();
-              return _confirmDelete(item);
-            },
-            onDismissed: (_) => _deleteWithUndo(provider, item),
-            child: TransactionTile(
-              title: item.cleanNote.isEmpty ? item.category : item.cleanNote,
-              category: item.category,
-              amount: item.amount,
-              isIncome: item.isIncome,
-              dateLabel: DateFormat('dd MMM, hh:mm a').format(item.date),
-              onTap: () => _showCashDetails(provider, item),
-            ),
-          ),
-        );
-      } else if (activity.savings != null) {
-        final item = activity.savings!;
-        widgets.add(
-          SavingsActivityTile(
-            item: item,
-            onTap: () => _showSavingsDetails(item),
-          ),
-        );
+      final label = transactionGroupLabel(activity.date);
+      if (grouped.isEmpty || grouped.last.label != label) {
+        grouped.add((label: label, entries: [activity]));
       } else {
-        final item = activity.debt!;
-        widgets.add(
-          DebtActivityTile(
-            activity: item,
-            onTap: () => Navigator.push<void>(
-              context,
-              MaterialPageRoute(
-                builder: (_) => DebtScreen(openPaymentId: item.payment?.id),
+        grouped.last.entries.add(activity);
+      }
+    }
+
+    final scheme = Theme.of(context).colorScheme;
+    final widgets = <Widget>[];
+
+    for (var g = 0; g < grouped.length; g++) {
+      final section = grouped[g];
+      widgets.add(
+        Padding(
+          padding: EdgeInsets.fromLTRB(4, g == 0 ? 0 : 16, 4, 8),
+          child: Text(
+            section.label.toUpperCase(),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.0,
+            ),
+          ),
+        ),
+      );
+
+      final count = section.entries.length;
+      for (var i = 0; i < count; i++) {
+        final activity = section.entries[i];
+        final radius = AppShapes.groupedCornerRadius(i, count);
+
+        if (activity.cash != null) {
+          final item = activity.cash!;
+
+          widgets.add(
+            Dismissible(
+              key: ValueKey('transaction-${item.id}'),
+              direction: DismissDirection.horizontal,
+              background: const TransactionSwipeBackground(
+                alignment: Alignment.centerLeft,
+                icon: Icons.edit_outlined,
+                label: 'Edit',
+                destructive: false,
+              ),
+              secondaryBackground: const TransactionSwipeBackground(
+                alignment: Alignment.centerRight,
+                icon: Icons.delete_outline_rounded,
+                label: 'Delete',
+                destructive: true,
+              ),
+              confirmDismiss: (direction) async {
+                if (direction == DismissDirection.startToEnd) {
+                  await HapticFeedback.selectionClick();
+                  await _editTransaction(item);
+                  return false;
+                }
+
+                await HapticFeedback.mediumImpact();
+                return _confirmDelete(item);
+              },
+              onDismissed: (_) => _deleteWithUndo(provider, item),
+              child: TransactionTile(
+                title: item.cleanNote.isEmpty ? item.category : item.cleanNote,
+                category: item.category,
+                amount: item.amount,
+                isIncome: item.isIncome,
+                dateLabel: DateFormat('dd MMM, hh:mm a').format(item.date),
+                borderRadius: radius,
+                onTap: () => _showCashDetails(provider, item),
               ),
             ),
-          ),
-        );
+          );
+        } else if (activity.savings != null) {
+          final item = activity.savings!;
+          widgets.add(
+            SavingsActivityTile(
+              item: item,
+              borderRadius: radius,
+              onTap: () => _showSavingsDetails(item),
+            ),
+          );
+        } else {
+          final item = activity.debt!;
+          widgets.add(
+            DebtActivityTile(
+              activity: item,
+              borderRadius: radius,
+              onTap: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DebtScreen(openPaymentId: item.payment?.id),
+                ),
+              ),
+            ),
+          );
+        }
       }
     }
 
@@ -818,79 +840,56 @@ class _QuickFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    final baseColor = semanticColor ?? scheme.primary;
+    final hasCustom = semanticColor != null && semanticColor != scheme.primary;
+    final customPill = hasCustom
+        ? AppSemanticColors.pillPair(context, semanticColor!)
+        : null;
 
     final Color backgroundColor;
-    final Color borderColor;
     final Color foregroundColor;
 
     if (selected) {
-      backgroundColor = baseColor;
-      borderColor = baseColor;
-      foregroundColor =
-          baseColor == scheme.primary ? scheme.onPrimary : Colors.white;
+      backgroundColor = hasCustom ? scheme.primaryContainer : scheme.primary;
+      foregroundColor = hasCustom
+          ? scheme.onPrimaryContainer
+          : scheme.onPrimary;
+    } else if (customPill != null) {
+      backgroundColor = customPill.background;
+      foregroundColor = customPill.foreground;
     } else {
-      if (semanticColor != null) {
-        backgroundColor = semanticColor!.withValues(alpha: isDark ? 0.14 : 0.08);
-        borderColor = semanticColor!.withValues(alpha: isDark ? 0.32 : 0.22);
-        foregroundColor = semanticColor!;
-      } else {
-        backgroundColor = isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.04);
-        borderColor = isDark
-            ? Colors.white.withValues(alpha: 0.12)
-            : Colors.black.withValues(alpha: 0.08);
-        foregroundColor = scheme.onSurfaceVariant;
-      }
+      backgroundColor = scheme.surfaceContainerHighest;
+      foregroundColor = scheme.onSurfaceVariant;
     }
 
     return Material(
-      color: Colors.transparent,
+      color: backgroundColor,
+      elevation: 0,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
           HapticFeedback.selectionClick();
           onTap();
         },
-        borderRadius: BorderRadius.circular(12),
+        customBorder: const StadiumBorder(),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: borderColor, width: 1.1),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: baseColor.withValues(alpha: isDark ? 0.35 : 0.20),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
+          duration: AppMotion.quick,
+          curve: AppMotion.standardCurve,
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 14,
-                  color: foregroundColor,
-                ),
-                const SizedBox(width: 5),
+                Icon(icon, size: 15, color: foregroundColor),
+                const SizedBox(width: 6),
               ],
               Text(
                 label,
-                style: TextStyle(
+                style: theme.textTheme.labelLarge?.copyWith(
                   color: foregroundColor,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                  fontSize: 12.5,
-                  letterSpacing: -0.2,
+                  fontSize: 13,
                 ),
               ),
             ],

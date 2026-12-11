@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_shapes.dart';
 import '../../../models/debt_model.dart';
 import '../../../utils/money_formatter.dart';
+import '../../../widgets/expressive_pressable.dart';
+import '../../../widgets/expressive_progress.dart';
+import '../../../widgets/metric_percent_text.dart';
 import 'debt_models.dart';
 
 class DebtTile extends StatelessWidget {
@@ -13,6 +18,7 @@ class DebtTile extends StatelessWidget {
   final int extensionCount;
   final VoidCallback onTap;
   final VoidCallback? onPayment;
+  final BorderRadius? borderRadius;
 
   const DebtTile({
     super.key,
@@ -24,128 +30,128 @@ class DebtTile extends StatelessWidget {
     required this.extensionCount,
     required this.onTap,
     required this.onPayment,
+    this.borderRadius,
   });
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final color = item.isYouOwe
-        ? Theme.of(context).colorScheme.error
-        : Theme.of(context).colorScheme.primary;
+        ? AppSemanticColors.expense(context)
+        : AppSemanticColors.income(context);
+    final pill = AppSemanticColors.pillPair(context, color);
     final statusColor = debtStatusColor(context, status);
     final paidOut = status == 'Paid';
+    final effectiveRadius =
+        borderRadius ?? BorderRadius.circular(AppShapes.standaloneRowRadius);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            12,
-            paidOut ? 10 : 11,
-            12,
-            paidOut ? 10 : 11,
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      item.isYouOwe
-                          ? Icons.call_made_rounded
-                          : Icons.call_received_rounded,
-                      color: color,
-                      size: 18,
-                    ),
+    return ExpressivePressable(
+      onTap: onTap,
+      color: scheme.surfaceContainer,
+      elevated: true,
+      borderRadius: effectiveRadius,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          14,
+          paidOut ? 11 : 12,
+          14,
+          paidOut ? 11 : 12,
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: pill.background,
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                item.person,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            StatusPill(label: status, color: statusColor),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.isYouOwe ? 'You owe' : 'Owed to you',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  FittedBox(
-                    child: Text(
-                      MoneyFormatter.currency(remaining),
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (!paidOut) ...[
-                const SizedBox(height: 9),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 5,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                  child: Icon(
+                    item.isYouOwe
+                        ? Icons.call_made_rounded
+                        : Icons.call_received_rounded,
+                    color: pill.foreground,
+                    size: 19,
                   ),
                 ),
-                const SizedBox(height: 7),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.dueDate == null
-                            ? paid <= 0
-                                  ? 'No due date'
-                                  : '${(progress * 100).toStringAsFixed(0)}% paid'
-                            : '${debtDueText(item.dueDate!, false)}'
-                                  '${extensionCount > 0 ? ' • Extended ${extensionCount}x' : ''}'
-                                  '${paid > 0 ? ' • ${(progress * 100).toStringAsFixed(0)}% paid' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: item.dueDate == null ? null : statusColor,
-                        ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.person,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          StatusPill(label: status, color: statusColor),
+                        ],
                       ),
-                    ),
-                    if (onPayment != null) ...[
-                      const SizedBox(width: 10),
-                      RecordPaymentButton(onPressed: onPayment!),
+                      const SizedBox(height: 2),
+                      Text(
+                        item.isYouOwe ? 'You owe' : 'Owed to you',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ],
-                  ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FittedBox(
+                  child: Text(
+                    MoneyFormatter.currency(remaining),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ),
               ],
+            ),
+            if (!paidOut) ...[
+              const SizedBox(height: 10),
+              ExpressiveProgress(
+                value: progress,
+                height: 6,
+                color: statusColor,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.dueDate == null
+                          ? paid <= 0
+                                ? 'No due date'
+                                : '${(progress * 100).toStringAsFixed(0)}% paid'
+                          : '${debtDueText(item.dueDate!, false)}'
+                                '${extensionCount > 0 ? ' • Extended ${extensionCount}x' : ''}'
+                                '${paid > 0 ? ' • ${(progress * 100).toStringAsFixed(0)}% paid' : ''}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: item.dueDate == null ? null : statusColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  if (onPayment != null) ...[
+                    const SizedBox(width: 10),
+                    RecordPaymentButton(onPressed: onPayment!),
+                  ],
+                ],
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -161,36 +167,33 @@ class RecordPaymentButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return SizedBox(
-      height: 36,
-      child: Material(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 40),
+      child: ExpressivePressable(
+        onTap: onPressed,
         color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 11),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.payments_outlined,
-                  size: 16,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.payments_outlined,
+                size: 16,
+                color: scheme.onSecondaryContainer,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Pay',
+                maxLines: 1,
+                style: TextStyle(
                   color: scheme.onSecondaryContainer,
+                  fontWeight: FontWeight.w800,
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  'Pay',
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: scheme.onSecondaryContainer,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -214,39 +217,48 @@ class AmountSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(15),
-        child: Column(
-          children: [
-            Row(
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppShapes.heroCardRadius),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: MiniAmount(label: 'Original', amount: original),
+              ),
+              Expanded(
+                child: MiniAmount(label: 'Paid', amount: paid),
+              ),
+              Expanded(
+                child: MiniAmount(label: 'Remaining', amount: remaining),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ExpressiveProgress(value: progress, height: 8),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: MiniAmount(label: 'Original', amount: original),
+                MetricPercentText(
+                  (progress * 100).toStringAsFixed(0),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
-                Expanded(
-                  child: MiniAmount(label: 'Paid', amount: paid),
-                ),
-                Expanded(
-                  child: MiniAmount(label: 'Remaining', amount: remaining),
-                ),
+                Text(' paid', style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(value: progress, minHeight: 8),
-            ),
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                '${(progress * 100).toStringAsFixed(0)}% paid',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -292,28 +304,32 @@ class DueBanner extends StatelessWidget {
     final text = debtDueText(dueDate, isPaid);
     final overdue = text.contains('overdue');
     final color = overdue
-        ? Theme.of(context).colorScheme.error
+        ? AppSemanticColors.expense(context)
         : Theme.of(context).colorScheme.primary;
+    final pill = AppSemanticColors.pillPair(context, color);
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
+        color: pill.background,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
           Icon(
             overdue ? Icons.warning_amber_rounded : Icons.schedule_rounded,
-            color: color,
+            color: pill.foreground,
             size: 18,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               extensionCount > 0 ? '$text • Extended ${extensionCount}x' : text,
-              style: TextStyle(color: color, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                color: pill.foreground,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -368,16 +384,18 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pill = AppSemanticColors.pillPair(context, color);
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(12),
+        color: pill.background,
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: color,
+          color: pill.foreground,
           fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
@@ -402,24 +420,23 @@ class DebtCustomFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          color: selected ? scheme.primary : scheme.onSurface,
-          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 40),
+      child: ExpressivePressable(
+        onTap: onTap,
+        color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            ),
+          ),
         ),
       ),
-      selected: selected,
-      showCheckmark: false,
-      backgroundColor: scheme.surfaceContainerLow,
-      selectedColor: scheme.primary.withValues(alpha: 0.12),
-      side: BorderSide(
-        color: selected
-            ? scheme.primary.withValues(alpha: 0.55)
-            : Theme.of(context).dividerColor,
-      ),
-      onSelected: (_) => onTap(),
     );
   }
 }

@@ -30,8 +30,18 @@ class TransactionProvider extends ChangeNotifier {
       return _selectedCustomBook!;
     }
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${months[_selectedMonth.month - 1]} ${_selectedMonth.year}';
   }
@@ -135,10 +145,12 @@ class TransactionProvider extends ChangeNotifier {
           .toList(growable: false);
     }
     return _transactions
-        .where((item) =>
-            item.customBook == null &&
-            item.date.year == _selectedMonth.year &&
-            item.date.month == _selectedMonth.month)
+        .where(
+          (item) =>
+              item.customBook == null &&
+              item.date.year == _selectedMonth.year &&
+              item.date.month == _selectedMonth.month,
+        )
         .toList(growable: false);
   }
 
@@ -160,7 +172,8 @@ class TransactionProvider extends ChangeNotifier {
         .toList(growable: false);
   }
 
-  List<CashTransaction> transactionsForMonth(DateTime month) => _forMonth(month);
+  List<CashTransaction> transactionsForMonth(DateTime month) =>
+      _forMonth(month);
 
   int incomeForMonth(DateTime month) {
     return _forMonth(
@@ -181,7 +194,8 @@ class TransactionProvider extends ChangeNotifier {
   int get selectedMonthIncome => incomeForMonth(_selectedMonth);
   int get selectedMonthExpense => expenseForMonth(_selectedMonth);
   int get selectedMonthNet => selectedMonthIncome - selectedMonthExpense;
-  List<CashTransaction> get selectedMonthTransactions => _forMonth(_selectedMonth);
+  List<CashTransaction> get selectedMonthTransactions =>
+      _forMonth(_selectedMonth);
 
   int get monthlyIncome => incomeForMonth(DateTime.now());
   int get monthlyExpense => expenseForMonth(DateTime.now());
@@ -384,8 +398,9 @@ class TransactionProvider extends ChangeNotifier {
 
   Future<bool> deleteCustomBookTransactions(String bookName) async {
     try {
-      final targets =
-          _transactions.where((t) => t.customBook == bookName).toList();
+      final targets = _transactions
+          .where((t) => t.customBook == bookName)
+          .toList();
       for (final t in targets) {
         if (t.id != null) {
           await _databaseService.deleteTransaction(t.id!);

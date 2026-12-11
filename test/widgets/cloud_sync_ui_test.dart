@@ -153,7 +153,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Google Cloud Sync'), 200);
 
-      expect(find.text('Cloud & Sync'), findsOneWidget);
+      expect(find.text('CLOUD & SYNC'), findsOneWidget);
       expect(find.text('Google Cloud Sync'), findsOneWidget);
       expect(find.text('Connect Google Drive for auto-backup & restore'), findsOneWidget);
     });
@@ -189,7 +189,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Likhon Dev'), 200);
 
-      expect(find.text('Cloud & Sync'), findsOneWidget);
+      expect(find.text('CLOUD & SYNC'), findsOneWidget);
       expect(find.text('Likhon Dev'), findsOneWidget);
       expect(find.text('Connected to Google Drive'), findsOneWidget);
     });

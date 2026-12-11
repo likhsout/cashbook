@@ -1,8 +1,150 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/theme/app_motion.dart';
 import '../utils/amount_expression.dart';
 import '../utils/money_formatter.dart';
+import 'expressive_numeric_keyboard.dart';
+
+/// Shared cursor-aware editing helpers for [SmartAmountField] and externally
+/// docked [ExpressiveNumericKeyboard] instances.
+class SmartAmountEditingHelper {
+  SmartAmountEditingHelper._();
+
+  static const int maxLength = 40;
+  static const _operators = {'+', '-', '*', '/', '×', '÷', '−'};
+
+  static bool hasArithmeticOperator(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return false;
+    return trimmed.contains(RegExp(r'[+\-*/×÷−]'));
+  }
+
+  static void insertDigit(TextEditingController controller, String digit) {
+    final text = controller.text;
+    final sel = _normalizedSelection(controller);
+    final next = text.replaceRange(sel.start, sel.end, digit);
+    if (next.length > maxLength) return;
+
+    controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: sel.start + digit.length),
+    );
+    HapticFeedback.selectionClick();
+  }
+
+  /// Inserts [operator] at the cursor (replacing any selection). An operator
+  /// directly before the cursor is swapped instead of doubled.
+  static void appendOperator(
+    TextEditingController controller,
+    String operator,
+  ) {
+    final text = controller.text;
+    final sel = _normalizedSelection(controller);
+
+    final normalized = switch (operator) {
+      '×' => '*',
+      '÷' => '/',
+      '−' => '-',
+      _ => operator,
+    };
+
+    var before = text.substring(0, sel.start).trimRight();
+    final after = text.substring(sel.end).trimLeft();
+    if (before.isEmpty) return;
+
+    if (_operators.contains(before[before.length - 1])) {
+      before = before.substring(0, before.length - 1).trimRight();
+      if (before.isEmpty) return;
+    }
+    // Never leave two operators side by side when inserting mid-expression.
+    if (after.isNotEmpty && _operators.contains(after[0])) return;
+
+    final head = '$before $normalized ';
+    final next = '$head$after';
+    if (next.length > maxLength) return;
+
+    controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: head.length),
+    );
+    HapticFeedback.selectionClick();
+  }
+
+  static void backspace(TextEditingController controller) {
+    final text = controller.text;
+    if (text.isEmpty) return;
+
+    final sel = _normalizedSelection(controller);
+    if (sel.start != sel.end) {
+      final next = text.replaceRange(sel.start, sel.end, '');
+      controller.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: sel.start),
+      );
+      HapticFeedback.selectionClick();
+      return;
+    }
+
+    if (sel.start <= 0) return;
+
+    var deleteFrom = sel.start - 1;
+    // If deleting a trailing space right after an operator, remove the operator
+    // and its leading space cleanly in one tap.
+    if (deleteFrom > 0 &&
+        text[deleteFrom] == ' ' &&
+        _operators.contains(text[deleteFrom - 1])) {
+      deleteFrom -= 1;
+      if (deleteFrom > 0 && text[deleteFrom - 1] == ' ') {
+        deleteFrom -= 1;
+      }
+    }
+
+    final next = text.replaceRange(deleteFrom, sel.start, '');
+    controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: deleteFrom),
+    );
+    HapticFeedback.selectionClick();
+  }
+
+  static void clear(TextEditingController controller) {
+    if (controller.text.isEmpty) return;
+    controller.clear();
+    HapticFeedback.selectionClick();
+  }
+
+  /// Evaluates the expression in-place if it contains an operator.
+  /// Returns `true` if an expression was evaluated, `false` if the field
+  /// already holds a simple number (so the caller can treat tap as Done).
+  static bool evaluateIfExpression(TextEditingController controller) {
+    final raw = controller.text.trim();
+    if (!hasArithmeticOperator(raw)) return false;
+
+    final evaluated = AmountExpression.evaluate(raw);
+    if (evaluated == null || evaluated < 0) {
+      HapticFeedback.heavyImpact();
+      return true;
+    }
+
+    final formatted = evaluated.toString();
+    controller.value = TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+    HapticFeedback.mediumImpact();
+    return true;
+  }
+
+  static TextSelection _normalizedSelection(TextEditingController controller) {
+    final len = controller.text.length;
+    final sel = controller.selection;
+    if (!sel.isValid || sel.start < 0 || sel.end > len) {
+      return TextSelection.collapsed(offset: len);
+    }
+    return sel;
+  }
+}
 
 class SmartAmountField extends StatefulWidget {
   final TextEditingController controller;
@@ -28,9 +170,11 @@ class SmartAmountField extends StatefulWidget {
   final String? Function(int? value)? validator;
   final bool compact;
   final bool showCalculator;
+  final bool inlineKeypad;
   final bool premiumCalculator;
   final Color? accentColor;
   final String resultLabel;
+  final VoidCallback? onTapField;
 
   const SmartAmountField({
     super.key,
@@ -57,9 +201,11 @@ class SmartAmountField extends StatefulWidget {
     this.validator,
     this.compact = false,
     this.showCalculator = true,
+    this.inlineKeypad = true,
     this.premiumCalculator = false,
     this.accentColor,
     this.resultLabel = 'Total',
+    this.onTapField,
   });
 
   @override
@@ -70,12 +216,14 @@ class _SmartAmountFieldState extends State<SmartAmountField> {
   late final FocusNode _internalFocusNode;
   late FocusNode _focusNode;
   int? _result;
+  bool _keypadDismissed = false;
 
   @override
   void initState() {
     super.initState();
     _internalFocusNode = FocusNode();
     _focusNode = widget.focusNode ?? _internalFocusNode;
+    _focusNode.addListener(_handleFocusChange);
     widget.controller.addListener(_recalculate);
     _recalculate(notify: false);
   }
@@ -91,15 +239,25 @@ class _SmartAmountFieldState extends State<SmartAmountField> {
     }
 
     if (oldWidget.focusNode != widget.focusNode) {
+      _focusNode.removeListener(_handleFocusChange);
       _focusNode = widget.focusNode ?? _internalFocusNode;
+      _focusNode.addListener(_handleFocusChange);
     }
   }
 
   @override
   void dispose() {
+    _focusNode.removeListener(_handleFocusChange);
     widget.controller.removeListener(_recalculate);
     _internalFocusNode.dispose();
     super.dispose();
+  }
+
+  void _handleFocusChange() {
+    if (_focusNode.hasFocus) {
+      _keypadDismissed = false;
+    }
+    if (mounted) setState(() {});
   }
 
   void _recalculate({bool notify = true}) {
@@ -107,6 +265,7 @@ class _SmartAmountFieldState extends State<SmartAmountField> {
 
     if (_result == value) {
       if (notify) widget.onResultChanged?.call(value);
+      if (mounted) setState(() {});
       return;
     }
 
@@ -119,69 +278,9 @@ class _SmartAmountFieldState extends State<SmartAmountField> {
     if (notify) widget.onResultChanged?.call(value);
   }
 
-  void _appendOperator(String operator) {
-    if (!widget.enabled) return;
-
-    var text = widget.controller.text.trimRight();
-    if (text.isEmpty) return;
-
-    final normalized = operator == '×'
-        ? '*'
-        : operator == '÷'
-        ? '/'
-        : operator == '−'
-        ? '-'
-        : operator;
-
-    final last = text[text.length - 1];
-    final isLastOperator =
-        last == '+' ||
-        last == '-' ||
-        last == '*' ||
-        last == '/' ||
-        last == '×' ||
-        last == '÷' ||
-        last == '−';
-
-    if (isLastOperator) {
-      text = text.substring(0, text.length - 1).trimRight();
-    }
-
-    final next = '$text $normalized ';
-    widget.controller.value = TextEditingValue(
-      text: next,
-      selection: TextSelection.collapsed(offset: next.length),
-    );
-
-    widget.onChanged?.call(widget.controller.text);
-    _focusNode.requestFocus();
-    HapticFeedback.selectionClick();
-  }
-
-  void _clear() {
-    if (!widget.enabled) return;
-    widget.controller.clear();
-    widget.onChanged?.call(widget.controller.text);
-    _focusNode.requestFocus();
-    HapticFeedback.selectionClick();
-  }
-
-  void _backspace() {
-    if (!widget.enabled) return;
-
-    var text = widget.controller.text.trimRight();
-    if (text.isEmpty) return;
-
-    text = text.substring(0, text.length - 1).trimRight();
-
-    widget.controller.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-
-    widget.onChanged?.call(widget.controller.text);
-    _focusNode.requestFocus();
-    HapticFeedback.selectionClick();
+  void _dismissKeypad() {
+    setState(() => _keypadDismissed = true);
+    _focusNode.unfocus();
   }
 
   @override
@@ -189,26 +288,46 @@ class _SmartAmountFieldState extends State<SmartAmountField> {
     final scheme = Theme.of(context).colorScheme;
     final accent = widget.accentColor ?? scheme.primary;
     final expression = widget.controller.text.trim();
-    final hasExpression =
-        expression.contains(RegExp(r'[+\-*/×÷−]')) && expression.isNotEmpty;
+    final hasExpression = SmartAmountEditingHelper.hasArithmeticOperator(
+      expression,
+    );
     final result = _result;
-    final validPositive = result != null && result > 0;
+    final showInlineKeypad =
+        widget.showCalculator &&
+        widget.inlineKeypad &&
+        widget.enabled &&
+        _focusNode.hasFocus &&
+        !_keypadDismissed;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         TextFormField(
           controller: widget.controller,
           focusNode: _focusNode,
           autofocus: widget.autofocus,
           enabled: widget.enabled,
-          keyboardType: TextInputType.number,
+          keyboardType: TextInputType.none,
           textAlign: widget.textAlign,
-          style: widget.style,
+          style: widget.style?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-*/×÷− ]')),
-            LengthLimitingTextInputFormatter(40),
+            LengthLimitingTextInputFormatter(
+              SmartAmountEditingHelper.maxLength,
+            ),
           ],
+          onTap: () {
+            if (_keypadDismissed) {
+              setState(() => _keypadDismissed = false);
+            }
+            if (!_focusNode.hasFocus) {
+              _focusNode.requestFocus();
+            }
+            widget.onTapField?.call();
+          },
           decoration: InputDecoration(
             labelText: widget.labelText,
             hintText: widget.hintText,
@@ -219,6 +338,27 @@ class _SmartAmountFieldState extends State<SmartAmountField> {
                 style: widget.prefixStyle,
               ),
             ),
+            suffixIcon: (!showInlineKeypad && hasExpression && result != null)
+                ? Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Chip(
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: scheme.primaryContainer,
+                      side: BorderSide.none,
+                      label: Text(
+                        '${widget.resultLabel} ${MoneyFormatter.currency(result)}',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: scheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      ),
+                    ),
+                  )
+                : null,
             contentPadding: widget.contentPadding,
             filled: widget.filled,
             fillColor: widget.fillColor,
@@ -232,513 +372,49 @@ class _SmartAmountFieldState extends State<SmartAmountField> {
           onChanged: widget.onChanged,
           onFieldSubmitted: widget.onSubmitted,
         ),
-        if (widget.showCalculator) ...[
-          SizedBox(height: widget.compact ? 8 : 12),
-          widget.premiumCalculator
-              ? _PremiumCalculatorPanel(
-                  accent: accent,
-                  expression: expression,
-                  hasExpression: hasExpression,
-                  validPositive: validPositive,
-                  result: result,
-                  resultLabel: widget.resultLabel,
-                  enabled: widget.enabled,
-                  onOperatorTap: _appendOperator,
-                  onBackspace: _backspace,
-                  onClear: _clear,
-                )
-              : _CompactCalculatorPanel(
-                  accent: accent,
-                  expression: expression,
-                  hasExpression: hasExpression,
-                  validPositive: validPositive,
-                  result: result,
-                  resultLabel: widget.resultLabel,
-                  enabled: widget.enabled,
-                  compact: widget.compact,
-                  onOperatorTap: _appendOperator,
-                  onBackspace: _backspace,
-                  onClear: _clear,
-                ),
-        ],
+        if (widget.showCalculator && widget.inlineKeypad)
+          AnimatedSize(
+            duration: AppMotion.medium,
+            curve: AppMotion.standardCurve,
+            alignment: Alignment.topCenter,
+            child: showInlineKeypad
+                ? Padding(
+                    padding: EdgeInsets.only(top: widget.compact ? 10 : 12),
+                    child: ExpressiveNumericKeyboard(
+                      compact: widget.compact,
+                      accentColor: accent,
+                      liveResult: result,
+                      resultLabel: widget.resultLabel,
+                      hasExpression: hasExpression,
+                      enabled: widget.enabled,
+                      onDigit: (digit) {
+                        SmartAmountEditingHelper.insertDigit(
+                          widget.controller,
+                          digit,
+                        );
+                        widget.onChanged?.call(widget.controller.text);
+                      },
+                      onOperator: (op) {
+                        SmartAmountEditingHelper.appendOperator(
+                          widget.controller,
+                          op,
+                        );
+                        widget.onChanged?.call(widget.controller.text);
+                      },
+                      onBackspace: () {
+                        SmartAmountEditingHelper.backspace(widget.controller);
+                        widget.onChanged?.call(widget.controller.text);
+                      },
+                      onClear: () {
+                        SmartAmountEditingHelper.clear(widget.controller);
+                        widget.onChanged?.call(widget.controller.text);
+                      },
+                      onDismiss: _dismissKeypad,
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
       ],
-    );
-  }
-}
-
-class _CompactCalculatorPanel extends StatelessWidget {
-  final Color accent;
-  final String expression;
-  final bool hasExpression;
-  final bool validPositive;
-  final int? result;
-  final String resultLabel;
-  final bool enabled;
-  final bool compact;
-  final ValueChanged<String> onOperatorTap;
-  final VoidCallback onBackspace;
-  final VoidCallback onClear;
-
-  const _CompactCalculatorPanel({
-    required this.accent,
-    required this.expression,
-    required this.hasExpression,
-    required this.validPositive,
-    required this.result,
-    required this.resultLabel,
-    required this.enabled,
-    required this.compact,
-    required this.onOperatorTap,
-    required this.onBackspace,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        compact ? 10 : 12,
-        compact ? 10 : 12,
-        compact ? 10 : 12,
-        compact ? 10 : 12,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(compact ? 14 : 16),
-        border: Border.all(color: accent.withValues(alpha: 0.12)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  hasExpression
-                      ? expression.replaceAll('*', ' × ').replaceAll('/', ' ÷ ')
-                      : 'Quick calculator',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: validPositive
-                      ? accent.withValues(alpha: 0.12)
-                      : scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  result == null
-                      ? 'Type amount'
-                      : '$resultLabel ${MoneyFormatter.currency(result ?? 0)}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: validPositive ? accent : scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: compact ? 8 : 10),
-          Row(
-            children: [
-              for (final operator in const ['+', '−', '×', '÷']) ...[
-                Expanded(
-                  child: _OperatorButton(
-                    label: operator,
-                    onTap: enabled ? () => onOperatorTap(operator) : null,
-                    accent: accent,
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
-              _UtilityButton(
-                icon: Icons.backspace_outlined,
-                tooltip: 'Backspace',
-                onTap: enabled ? onBackspace : null,
-                compact: compact,
-              ),
-              const SizedBox(width: 6),
-              _UtilityButton(
-                icon: Icons.clear_rounded,
-                tooltip: 'Clear',
-                onTap: enabled ? onClear : null,
-                compact: compact,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PremiumCalculatorPanel extends StatelessWidget {
-  final Color accent;
-  final String expression;
-  final bool hasExpression;
-  final bool validPositive;
-  final int? result;
-  final String resultLabel;
-  final bool enabled;
-  final ValueChanged<String> onOperatorTap;
-  final VoidCallback onBackspace;
-  final VoidCallback onClear;
-
-  const _PremiumCalculatorPanel({
-    required this.accent,
-    required this.expression,
-    required this.hasExpression,
-    required this.validPositive,
-    required this.result,
-    required this.resultLabel,
-    required this.enabled,
-    required this.onOperatorTap,
-    required this.onBackspace,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [accent.withValues(alpha: 0.10), scheme.surfaceContainerLow],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accent.withValues(alpha: 0.18)),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.surface.withValues(alpha: 0.80),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: 0.55),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Expression',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        expression.isEmpty
-                            ? 'Type with your keyboard, then use operators below'
-                            : expression
-                                  .replaceAll('*', ' × ')
-                                  .replaceAll('/', ' ÷ '),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: expression.isEmpty
-                              ? scheme.onSurfaceVariant
-                              : scheme.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 112,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: validPositive
-                      ? accent.withValues(alpha: 0.14)
-                      : scheme.surface.withValues(alpha: 0.80),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: validPositive
-                        ? accent.withValues(alpha: 0.22)
-                        : scheme.outlineVariant.withValues(alpha: 0.55),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      resultLabel,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: validPositive ? accent : scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      result == null
-                          ? '—'
-                          : MoneyFormatter.currency(result ?? 0),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: validPositive ? accent : scheme.onSurface,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _PremiumOperatorButton(
-                  symbol: '+',
-                  label: 'Add',
-                  onTap: enabled ? () => onOperatorTap('+') : null,
-                  accent: accent,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _PremiumOperatorButton(
-                  symbol: '−',
-                  label: 'Minus',
-                  onTap: enabled ? () => onOperatorTap('−') : null,
-                  accent: accent,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _PremiumOperatorButton(
-                  symbol: '×',
-                  label: 'Multiply',
-                  onTap: enabled ? () => onOperatorTap('×') : null,
-                  accent: accent,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _PremiumOperatorButton(
-                  symbol: '÷',
-                  label: 'Divide',
-                  onTap: enabled ? () => onOperatorTap('÷') : null,
-                  accent: accent,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _SecondaryActionButton(
-                  icon: Icons.backspace_outlined,
-                  label: 'Backspace',
-                  onTap: enabled ? onBackspace : null,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _SecondaryActionButton(
-                  icon: Icons.clear_rounded,
-                  label: 'Clear',
-                  onTap: enabled ? onClear : null,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PremiumOperatorButton extends StatelessWidget {
-  final String symbol;
-  final String label;
-  final VoidCallback? onTap;
-  final Color accent;
-
-  const _PremiumOperatorButton({
-    required this.symbol,
-    required this.label,
-    required this.onTap,
-    required this.accent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 62,
-      child: FilledButton(
-        style: FilledButton.styleFrom(
-          elevation: 0,
-          backgroundColor: accent.withValues(alpha: 0.12),
-          foregroundColor: accent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        ),
-        onPressed: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              symbol,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                height: 1,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                height: 1,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SecondaryActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  const _SecondaryActionButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return SizedBox(
-      height: 44,
-      child: OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.8)),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        onPressed: onTap,
-        icon: Icon(icon, size: 18),
-        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-      ),
-    );
-  }
-}
-
-class _OperatorButton extends StatelessWidget {
-  final String label;
-  final VoidCallback? onTap;
-  final Color accent;
-
-  const _OperatorButton({
-    required this.label,
-    required this.onTap,
-    required this.accent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 38,
-      child: FilledButton.tonal(
-        style: FilledButton.styleFrom(
-          padding: EdgeInsets.zero,
-          backgroundColor: accent.withValues(alpha: 0.10),
-          foregroundColor: accent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(11),
-          ),
-        ),
-        onPressed: onTap,
-        child: Text(
-          label,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-        ),
-      ),
-    );
-  }
-}
-
-class _UtilityButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback? onTap;
-  final bool compact;
-
-  const _UtilityButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    required this.compact,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: compact ? 38 : 40,
-      height: compact ? 38 : 40,
-      child: IconButton.filledTonal(
-        tooltip: tooltip,
-        padding: EdgeInsets.zero,
-        onPressed: onTap,
-        icon: Icon(icon, size: 18),
-      ),
     );
   }
 }
