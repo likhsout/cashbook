@@ -216,8 +216,17 @@ class DataBackupService {
         if (debt.id != null) debt.id!: debt,
     };
 
+    // A savings move against the main balance is listed once, as its savings
+    // row; totals below still count its ledger entry.
+    final savingsLinkedIds = {
+      for (final item in savings)
+        if (item.transactionId != null) item.transactionId!,
+    };
+
     final ledger = <_PdfLedgerEntry>[
-      ...periodTransactions.map(
+      ...periodTransactions
+          .where((item) => !savingsLinkedIds.contains(item.id))
+          .map(
         (item) => _PdfLedgerEntry(
           date: item.date,
           type: item.isIncome ? 'Cash In' : 'Cash Out',
@@ -230,7 +239,9 @@ class DataBackupService {
         (item) => _PdfLedgerEntry(
           date: item.date,
           type: item.isDeposit ? 'Savings Add' : 'Savings Withdraw',
-          details: 'Savings / Reserve',
+          details: item.isLinkedToMain
+              ? (item.isDeposit ? 'From Main Balance' : 'To Main Balance')
+              : 'Savings / Reserve',
           note: item.note,
           amount: item.amount,
         ),

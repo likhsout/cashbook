@@ -13,6 +13,7 @@ class NotificationService {
   NotificationService._();
 
   static const int _dailyReminderId = 1001;
+  static const String _smallIcon = 'ic_stat_reminder';
   static const String _channelId = 'cashbook_daily_reminder';
   static const String _channelName = 'Daily Expense Reminder';
   static const String _channelDescription =
@@ -27,6 +28,7 @@ class NotificationService {
   /// still that day, today's system reminder is skipped.
   static DateTime? _loggedDay;
   static String? _lastScheduleKey;
+  static bool _permissionChecked = false;
 
   static bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
@@ -51,12 +53,14 @@ class NotificationService {
       tz_data.initializeTimeZones();
       _configureLocalTimeZone();
 
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings(_smallIcon);
       const initSettings = InitializationSettings(android: androidInit);
       await _plugin.initialize(initSettings);
       _initialized = true;
-    } catch (_) {
-      // Safe fallback in headless/unit-test environments without platform plugins.
+    } catch (error) {
+      // Expected in unit tests (no platform plugins); logged so real failures
+      // on a device are visible in logcat.
+      debugPrint('NotificationService.init failed: $error');
     }
   }
 
@@ -116,6 +120,13 @@ class NotificationService {
       await init();
       if (!_initialized) return;
 
+      // A reminder switched on before this version never asked for the
+      // Android 13+ notification permission, so ask once per app start.
+      if (!_permissionChecked) {
+        _permissionChecked = true;
+        await requestPermission();
+      }
+
       final now = tz.TZDateTime.now(tz.local);
       var scheduled = tz.TZDateTime(
         tz.local,
@@ -146,6 +157,7 @@ class NotificationService {
         channelDescription: _channelDescription,
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
+        icon: _smallIcon,
       );
 
       await _plugin.zonedSchedule(
@@ -160,8 +172,8 @@ class NotificationService {
         matchDateTimeComponents: DateTimeComponents.time,
       );
       _lastScheduleKey = scheduleKey;
-    } catch (_) {
-      // Ignore scheduling errors in non-platform test environments.
+    } catch (error) {
+      debugPrint('NotificationService: scheduling reminder failed: $error');
     }
   }
 

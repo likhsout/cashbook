@@ -36,46 +36,83 @@ class SavingsProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> deposit({required int amount, String note = ''}) async {
+  /// Adds to savings. With [fromMain] the amount is also taken out of the
+  /// main balance as an expense; otherwise the main balance is untouched.
+  Future<bool> deposit({
+    required int amount,
+    String note = '',
+    bool fromMain = false,
+  }) async {
     if (amount <= 0) return false;
 
+    return _insert(
+      SavingsTransfer(
+        type: 'deposit',
+        amount: amount,
+        date: DateTime.now(),
+        note: note,
+      ),
+      linked: fromMain,
+      failure: 'Could not add to savings.',
+    );
+  }
+
+  /// Withdraws from savings. With [toMain] the amount is also added to the
+  /// main balance as income; otherwise the main balance is untouched.
+  Future<bool> withdraw({
+    required int amount,
+    String note = '',
+    bool toMain = false,
+  }) async {
+    if (amount <= 0 || amount > balance) return false;
+
+    return _insert(
+      SavingsTransfer(
+        type: 'withdraw',
+        amount: amount,
+        date: DateTime.now(),
+        note: note,
+      ),
+      linked: toMain,
+      failure: 'Could not withdraw savings.',
+    );
+  }
+
+  Future<bool> _insert(
+    SavingsTransfer item, {
+    required bool linked,
+    required String failure,
+    bool enforceBalances = true,
+  }) async {
     try {
-      await _databaseService.insertSavingsTransfer(
-        SavingsTransfer(
-          type: 'deposit',
-          amount: amount,
-          date: DateTime.now(),
-          note: note,
-        ),
-      );
+      if (linked) {
+        await _databaseService.insertSavingsTransferWithLedger(
+          item,
+          enforceBalances: enforceBalances,
+        );
+      } else {
+        await _databaseService.insertSavingsTransfer(item);
+      }
       await load();
       return true;
+    } on StateError catch (error) {
+      _errorMessage = _describe(error, failure);
+      notifyListeners();
+      return false;
     } catch (_) {
-      _errorMessage = 'Could not add to savings.';
+      _errorMessage = failure;
       notifyListeners();
       return false;
     }
   }
 
-  Future<bool> withdraw({required int amount, String note = ''}) async {
-    if (amount <= 0 || amount > balance) return false;
-
-    try {
-      await _databaseService.insertSavingsTransfer(
-        SavingsTransfer(
-          type: 'withdraw',
-          amount: amount,
-          date: DateTime.now(),
-          note: note,
-        ),
-      );
-      await load();
-      return true;
-    } catch (_) {
-      _errorMessage = 'Could not withdraw savings.';
-      notifyListeners();
-      return false;
-    }
+  String _describe(StateError error, String fallback) {
+    return switch (error.message) {
+      DatabaseService.insufficientMainBalanceError =>
+        'Not enough Main Balance for this.',
+      DatabaseService.insufficientSavingsError => 'Not enough savings balance.',
+      _ => fallback,
+    };
   }
 
   Future<bool> updateTransfer({
@@ -103,12 +140,17 @@ class SavingsProvider extends ChangeNotifier {
           amount: amount,
           date: original.date,
           note: original.note,
+          transactionId: original.transactionId,
         ),
       );
 
       if (changed <= 0) return false;
       await load();
       return true;
+    } on StateError catch (error) {
+      _errorMessage = _describe(error, 'Could not update savings entry.');
+      notifyListeners();
+      return false;
     } catch (_) {
       _errorMessage = 'Could not update savings entry.';
       notifyListeners();
@@ -117,22 +159,19 @@ class SavingsProvider extends ChangeNotifier {
   }
 
   Future<bool> restoreTransfer(SavingsTransfer item) async {
-    try {
-      await _databaseService.insertSavingsTransfer(
-        SavingsTransfer(
-          type: item.type,
-          amount: item.amount,
-          date: item.date,
-          note: item.note,
-        ),
-      );
-      await load();
-      return true;
-    } catch (_) {
-      _errorMessage = 'Could not restore savings entry.';
-      notifyListeners();
-      return false;
-    }
+    // Undo of a delete: put back exactly what was removed, including its
+    // main-ledger entry, without re-checking balances.
+    return _insert(
+      SavingsTransfer(
+        type: item.type,
+        amount: item.amount,
+        date: item.date,
+        note: item.note,
+      ),
+      linked: item.isLinkedToMain,
+      failure: 'Could not restore savings entry.',
+      enforceBalances: false,
+    );
   }
 
   Future<bool> deleteTransfer(SavingsTransfer item) async {

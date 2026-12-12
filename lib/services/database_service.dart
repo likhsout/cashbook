@@ -18,6 +18,16 @@ class DatabaseService {
   Database? _database;
   Future<Database>? _opening;
 
+  /// Ledger categories used for savings moves against the main balance.
+  static const String savingsDepositCategory = 'Savings';
+  static const String savingsWithdrawalCategory = 'Savings Withdrawal';
+
+  /// [StateError] messages thrown by the linked savings operations.
+  static const String insufficientMainBalanceError =
+      'INSUFFICIENT_MAIN_BALANCE';
+  static const String insufficientSavingsError = 'INSUFFICIENT_SAVINGS';
+  static const String savingsLinkedError = 'SAVINGS_LINKED';
+
   /// Settings that describe this device or install rather than the user's
   /// books. They are left out of backups and survive a restore.
   static const Set<String> deviceLocalSettingKeys = {
@@ -52,7 +62,7 @@ class DatabaseService {
 
     final db = await openDatabase(
       path,
-      version: 8,
+      version: 9,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -98,6 +108,11 @@ class DatabaseService {
           );
           await db.execute(
             "ALTER TABLE debt_payments ADD COLUMN savingsTransferId INTEGER",
+          );
+        }
+        if (oldVersion < 9) {
+          await db.execute(
+            "ALTER TABLE savings_transfers ADD COLUMN transactionId INTEGER",
           );
         }
       },
@@ -168,7 +183,8 @@ class DatabaseService {
         type TEXT NOT NULL,
         amount INTEGER NOT NULL,
         date TEXT NOT NULL,
-        note TEXT NOT NULL DEFAULT ''
+        note TEXT NOT NULL DEFAULT '',
+        transactionId INTEGER
       )
     ''');
   }
@@ -292,18 +308,37 @@ class DatabaseService {
     final db = await database;
     final data = transaction.toMap()..remove('id');
 
-    return db.update(
-      'transactions',
-      data,
-      where: 'id = ?',
-      whereArgs: [transaction.id],
-    );
+    return db.transaction((txn) async {
+      await _ensureNotSavingsLinked(txn, transaction.id!);
+      return txn.update(
+        'transactions',
+        data,
+        where: 'id = ?',
+        whereArgs: [transaction.id],
+      );
+    });
   }
 
   Future<int> deleteTransaction(int id) async {
     final db = await database;
 
-    return db.delete('transactions', where: 'id = ?', whereArgs: [id]);
+    return db.transaction((txn) async {
+      await _ensureNotSavingsLinked(txn, id);
+      return txn.delete('transactions', where: 'id = ?', whereArgs: [id]);
+    });
+  }
+
+  /// A ledger entry created by a savings transfer may only change together
+  /// with that transfer, otherwise the two balances drift apart.
+  Future<void> _ensureNotSavingsLinked(Transaction txn, int id) async {
+    final rows = await txn.query(
+      'savings_transfers',
+      columns: ['id'],
+      where: 'transactionId = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isNotEmpty) throw StateError(savingsLinkedError);
   }
 
   Future<List<CashCategory>> getCategories() async {
@@ -496,23 +531,139 @@ class DatabaseService {
     return db.insert('savings_transfers', data);
   }
 
+  /// Records a savings transfer together with its main-ledger entry: a
+  /// deposit takes the money out of the main balance as an expense, a
+  /// withdrawal puts it back as income. Both rows are written atomically.
+  ///
+  /// With [enforceBalances] the transfer is refused when the main balance
+  /// (deposit) or the savings balance (withdrawal) cannot cover it.
+  Future<int> insertSavingsTransferWithLedger(
+    SavingsTransfer item, {
+    bool enforceBalances = true,
+  }) async {
+    final db = await database;
+
+    return db.transaction((txn) async {
+      if (enforceBalances) {
+        if (item.isDeposit) {
+          if (await _mainBalance(txn) < item.amount) {
+            throw StateError(insufficientMainBalanceError);
+          }
+        } else if (await _savingsBalance(txn) < item.amount) {
+          throw StateError(insufficientSavingsError);
+        }
+      }
+
+      final transactionId = await txn.insert('transactions', {
+        'type': item.isDeposit ? 'expense' : 'income',
+        'amount': item.amount,
+        'category': item.isDeposit
+            ? savingsDepositCategory
+            : savingsWithdrawalCategory,
+        'date': item.date.toIso8601String(),
+        'note': item.note.isEmpty
+            ? (item.isDeposit ? 'Moved to Savings' : 'Moved from Savings')
+            : item.note,
+      });
+
+      final data = item.toMap()
+        ..remove('id')
+        ..['transactionId'] = transactionId;
+      return txn.insert('savings_transfers', data);
+    });
+  }
+
   Future<int> updateSavingsTransfer(SavingsTransfer item) async {
     if (item.id == null) return 0;
 
     final db = await database;
-    final data = item.toMap()..remove('id');
 
-    return db.update(
-      'savings_transfers',
-      data,
-      where: 'id = ?',
-      whereArgs: [item.id],
-    );
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'savings_transfers',
+        where: 'id = ?',
+        whereArgs: [item.id],
+        limit: 1,
+      );
+      if (rows.isEmpty) return 0;
+
+      // The link is owned by the stored row, never by the caller.
+      final stored = SavingsTransfer.fromMap(rows.first);
+      final linkedId = stored.transactionId;
+
+      if (linkedId != null) {
+        final increase = item.amount - stored.amount;
+        if (stored.isDeposit &&
+            increase > 0 &&
+            await _mainBalance(txn) < increase) {
+          throw StateError(insufficientMainBalanceError);
+        }
+
+        await txn.update(
+          'transactions',
+          {'amount': item.amount},
+          where: 'id = ?',
+          whereArgs: [linkedId],
+        );
+      }
+
+      final data = item.toMap()
+        ..remove('id')
+        ..['transactionId'] = linkedId;
+
+      return txn.update(
+        'savings_transfers',
+        data,
+        where: 'id = ?',
+        whereArgs: [item.id],
+      );
+    });
   }
 
   Future<int> deleteSavingsTransfer(int id) async {
     final db = await database;
-    return db.delete('savings_transfers', where: 'id = ?', whereArgs: [id]);
+
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'savings_transfers',
+        columns: ['transactionId'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (rows.isEmpty) return 0;
+
+      final deleted = await txn.delete(
+        'savings_transfers',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+
+      final linkedId = (rows.first['transactionId'] as num?)?.toInt();
+      if (linkedId != null) {
+        await txn.delete(
+          'transactions',
+          where: 'id = ?',
+          whereArgs: [linkedId],
+        );
+      }
+
+      return deleted;
+    });
+  }
+
+  Future<int> _mainBalance(Transaction txn) async {
+    final rows = await txn.rawQuery(
+      "SELECT COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END), 0) AS balance FROM transactions",
+    );
+    return (rows.first['balance'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<int> _savingsBalance(Transaction txn) async {
+    final rows = await txn.rawQuery(
+      "SELECT COALESCE(SUM(CASE WHEN type = 'deposit' THEN amount ELSE -amount END), 0) AS balance FROM savings_transfers",
+    );
+    return (rows.first['balance'] as num?)?.toInt() ?? 0;
   }
 
   Future<List<DebtItem>> getDebts() async {
@@ -621,6 +772,10 @@ class DatabaseService {
 
       if (savingsTransfers != null) {
         await txn.delete('savings_transfers');
+      } else {
+        // Older backups carry no savings, so the existing transfers stay but
+        // the ledger entries they pointed at are gone.
+        await txn.update('savings_transfers', {'transactionId': null});
       }
 
       if (debts != null && debtPayments != null) {
@@ -674,7 +829,9 @@ class DatabaseService {
       if (savingsTransfers != null) {
         for (final item in savingsTransfers) {
           final oldId = item.id;
-          final data = item.toMap()..remove('id');
+          final data = item.toMap()
+            ..remove('id')
+            ..['transactionId'] = transactionIdMap[item.transactionId];
           final newId = await txn.insert('savings_transfers', data);
           if (oldId != null) savingsIdMap[oldId] = newId;
         }

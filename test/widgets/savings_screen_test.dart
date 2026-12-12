@@ -114,4 +114,47 @@ void main() {
     // Verify deposit succeeded
     expect(provider.balance, 5000);
   });
+
+  testWidgets('transfer sheet offers a source and defaults to leaving the main balance alone', (tester) async {
+    final fakeDb = _FakeDatabaseService();
+    final provider = SavingsProvider(fakeDb);
+    await provider.load();
+
+    Future<void> open(bool deposit) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SavingsProvider>.value(
+          value: provider,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () =>
+                      showSavingsTransferSheet(context, deposit: deposit),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    await open(true);
+    expect(find.text('From'), findsOneWidget);
+    expect(find.text('Main Balance'), findsOneWidget);
+    expect(find.text('Other source'), findsOneWidget);
+    expect(find.text('Main Balance stays the same.'), findsOneWidget);
+
+    final segments = tester.widget<SegmentedButton<bool>>(
+      find.byType(SegmentedButton<bool>),
+    );
+    expect(segments.selected, {false});
+
+    await tester.pumpWidget(const SizedBox());
+    await open(false);
+    expect(find.text('To'), findsOneWidget);
+    expect(find.text('Spent elsewhere'), findsOneWidget);
+  });
 }

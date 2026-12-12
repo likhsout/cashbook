@@ -82,6 +82,22 @@ class DataIntegrityService {
       );
     }
 
+    final brokenSavingsLinks = await _count(
+      'SELECT COUNT(*) FROM savings_transfers s WHERE '
+      's.transactionId IS NOT NULL AND NOT EXISTS '
+      '(SELECT 1 FROM transactions t WHERE t.id = s.transactionId)',
+    );
+    if (brokenSavingsLinks > 0) {
+      issues.add(
+        DataIntegrityIssue(
+          title: 'Savings transfers missing their Main Balance entry',
+          detail:
+              '$brokenSavingsLinks savings entr${brokenSavingsLinks == 1 ? 'y' : 'ies'} points to a Main Balance entry that no longer exists.',
+          severity: DataIntegritySeverity.warning,
+        ),
+      );
+    }
+
     final savingsBalanceRows = await db.rawQuery(
       "SELECT COALESCE(SUM(CASE WHEN type = 'deposit' THEN amount "
       "WHEN type = 'withdraw' THEN -amount ELSE 0 END), 0) AS balance "

@@ -46,6 +46,11 @@ android {
             // Falls back to the debug key when the keystore is absent.
             signingConfig = signingConfigs.findByName("release")
                 ?: signingConfigs.getByName("debug")
+            // Keep rules for the notification plugin's Gson models.
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

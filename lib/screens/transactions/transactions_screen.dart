@@ -301,9 +301,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         if (debt.id != null) debt.id!: debt,
     };
 
+    // A debt payment or a savings move against the main balance already has
+    // its own row; its ledger entry would show the same money twice.
     final linkedTransactionIds = <int>{
       for (final payment in debtPayments)
         if (payment.transactionId != null) payment.transactionId!,
+      for (final transfer in savings)
+        if (transfer.transactionId != null) transfer.transactionId!,
     };
     final linkedSavingsTransferIds = <int>{
       for (final payment in debtPayments)

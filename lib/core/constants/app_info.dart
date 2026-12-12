@@ -22,8 +22,8 @@ class AppInfo {
       'Fast, offline-first personal finance management';
 
   // Dynamic version state initialized from PackageInfo
-  static String _version = '2.2.0';
-  static int _buildNumber = 102;
+  static String _version = '2.2.2';
+  static int _buildNumber = 104;
   static bool _initialized = false;
 
   static String get currentVersion => _version;
@@ -62,10 +62,32 @@ class AppInfo {
   // Changelog History
   static const List<ChangelogEntry> changelog = [
     ChangelogEntry(
+      version: 'v2.2.2',
+      title: 'v2.2.2: Savings From and To Main Balance',
+      date: 'December 2026',
+      isLatest: true,
+      highlights: [
+        'Add to Savings now asks where the money comes from: Main Balance or another source.',
+        'Withdraw now asks where the money goes: back to Main Balance or spent elsewhere.',
+        'Choosing Main Balance records the matching entry in your main ledger, and editing or deleting the savings entry keeps both in step.',
+      ],
+    ),
+    ChangelogEntry(
+      version: 'v2.2.1',
+      title: 'v2.2.1: Daily Reminder Notification Fix',
+      date: 'December 2026',
+      isLatest: false,
+      highlights: [
+        'Fixed the Daily Expense Reminder so it arrives as a real phone notification in release builds.',
+        'The app now asks for notification permission when a reminder is already switched on.',
+        'Added a proper bell icon for the reminder in the status bar.',
+      ],
+    ),
+    ChangelogEntry(
       version: 'v2.2.0',
       title: 'v2.2.0: Material 3 Expressive Redesign & Outfit Typography',
       date: 'December 2026',
-      isLatest: true,
+      isLatest: false,
       highlights: [
         'Adopted Material 3 Expressive surface layering across Home, Transactions, Reports, Debt, Savings, Settings, and sheets, with white cards lifted off a soft tinted background by gentle shadows.',
         'Applied global static Outfit font family (weights 100–900) with tabular numerals and lifted percentage readouts.',

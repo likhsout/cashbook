@@ -338,6 +338,12 @@ class TransactionProvider extends ChangeNotifier {
 
       await loadTransactions();
       return true;
+    } on StateError catch (error) {
+      _errorMessage = error.message == DatabaseService.savingsLinkedError
+          ? _savingsLinkedMessage
+          : 'Could not update transaction.';
+      notifyListeners();
+      return false;
     } catch (_) {
       _errorMessage = 'Could not update transaction.';
       notifyListeners();
@@ -357,6 +363,12 @@ class TransactionProvider extends ChangeNotifier {
 
       await loadTransactions();
       return true;
+    } on StateError catch (error) {
+      _errorMessage = error.message == DatabaseService.savingsLinkedError
+          ? _savingsLinkedMessage
+          : 'Could not delete transaction.';
+      notifyListeners();
+      return false;
     } catch (_) {
       _errorMessage = 'Could not delete transaction.';
       notifyListeners();
@@ -382,9 +394,7 @@ class TransactionProvider extends ChangeNotifier {
       }).toList();
 
       for (final t in targets) {
-        if (t.id != null) {
-          await _databaseService.deleteTransaction(t.id!);
-        }
+        if (t.id != null) await _deleteUnlessSavingsLinked(t.id!);
       }
 
       await loadTransactions();
@@ -402,9 +412,7 @@ class TransactionProvider extends ChangeNotifier {
           .where((t) => t.customBook == bookName)
           .toList();
       for (final t in targets) {
-        if (t.id != null) {
-          await _databaseService.deleteTransaction(t.id!);
-        }
+        if (t.id != null) await _deleteUnlessSavingsLinked(t.id!);
       }
       await deleteCustomBook(bookName);
       await loadTransactions();
@@ -413,6 +421,19 @@ class TransactionProvider extends ChangeNotifier {
       _errorMessage = 'Could not delete book transactions: $e';
       notifyListeners();
       return false;
+    }
+  }
+
+  static const String _savingsLinkedMessage =
+      'This entry belongs to a savings transfer. Change it from Savings.';
+
+  /// Bulk deletes leave ledger entries owned by a savings transfer in place;
+  /// those are removed together with the transfer on the Savings screen.
+  Future<void> _deleteUnlessSavingsLinked(int id) async {
+    try {
+      await _databaseService.deleteTransaction(id);
+    } on StateError catch (error) {
+      if (error.message != DatabaseService.savingsLinkedError) rethrow;
     }
   }
 

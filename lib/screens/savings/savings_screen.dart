@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../models/savings_transfer_model.dart';
 import '../../providers/savings_provider.dart';
+import '../../providers/transaction_provider.dart';
 import '../../utils/amount_expression.dart';
 import '../../utils/money_formatter.dart';
 import '../../widgets/expressive_polygon.dart';
@@ -68,6 +69,8 @@ class SavingsScreen extends StatelessWidget {
     );
 
     if (!context.mounted) return;
+    if (success) await _refreshMain(context, item);
+    if (!context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -80,14 +83,26 @@ class SavingsScreen extends StatelessWidget {
     );
   }
 
+  /// A transfer made against the main balance carries a ledger entry, so the
+  /// main balance has to be re-read whenever such a transfer changes.
+  static Future<void> _refreshMain(
+    BuildContext context,
+    SavingsTransfer item,
+  ) async {
+    if (!item.isLinkedToMain) return;
+    await context.read<TransactionProvider>().loadTransactions();
+  }
+
   Future<void> _delete(BuildContext context, SavingsTransfer item) async {
     final confirmed =
         await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('Delete savings entry?'),
-            content: const Text(
-              'This changes your savings balance. This action cannot be undone.',
+            content: Text(
+              item.isLinkedToMain
+                  ? 'This changes your savings balance and reverses the matching Main Balance entry.'
+                  : 'This changes your savings balance.',
             ),
             actions: [
               TextButton(
@@ -119,6 +134,9 @@ class SavingsScreen extends StatelessWidget {
       return;
     }
 
+    await _refreshMain(context, item);
+    if (!context.mounted) return;
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -129,7 +147,11 @@ class SavingsScreen extends StatelessWidget {
             label: 'Undo',
             onPressed: () async {
               final restored = await provider.restoreTransfer(item);
-              if (!context.mounted || restored) return;
+              if (!context.mounted) return;
+              if (restored) {
+                await _refreshMain(context, item);
+                return;
+              }
 
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
@@ -402,8 +424,12 @@ class SavingsScreen extends StatelessWidget {
                               children: [
                                 Text(
                                   item.isDeposit
-                                      ? 'Added to Savings'
-                                      : 'Withdrawn from Savings',
+                                      ? (item.isLinkedToMain
+                                            ? 'Added from Main Balance'
+                                            : 'Added to Savings')
+                                      : (item.isLinkedToMain
+                                            ? 'Withdrawn to Main Balance'
+                                            : 'Withdrawn from Savings'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.titleSmall,
